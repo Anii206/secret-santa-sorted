@@ -94,7 +94,10 @@ function createHandler(deps = {}) {
         }
       }
 
-      const mergedOffLimits = [...(group.offLimits || []), ...newOffLimits];
+      const mergedOffLimits =
+        body.replaceOffLimits === true
+          ? newOffLimits
+          : [...(group.offLimits || []), ...newOffLimits];
 
       await docClient.send(
         new UpdateCommand({

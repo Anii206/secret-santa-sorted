@@ -3,117 +3,176 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Secret Santa Sorted — Organizer</title>
+  <title>DOSSIER // SECRET SANTA, SORTED — Dispatch Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <main class="container">
-    <header class="hero">
-      <div class="hero-badge">Winter Gift Exchange</div>
-      <h1>Secret Santa Sorted</h1>
-      <p>Exclusion-aware draws &amp; private reveal links. Nobody peeks, not even the organizer.</p>
-    </header>
-
-    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
-    <div id="status-banner" class="banner banner-success hidden" role="status"></div>
-
-    <!-- Step 1: Create Group -->
-    <section id="create-section" class="card">
-      <div class="card-header">
-        <h2>1. Create a Secret Santa Group</h2>
+    <div class="folder-tab-bar">
+      <div class="folder-tab">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 6h7l2 2h9v11H3z"></path>
+        </svg>
+        <span>DOSSIER // SECRET SANTA, SORTED</span>
       </div>
-      <form id="create-group-form" class="form-grid">
-        <div class="form-grid form-grid-2">
-          <div class="field">
-            <label for="group-name">Group Name</label>
-            <input id="group-name" name="name" type="text" placeholder="e.g. Winter Hacks 2026" required>
-          </div>
-          <div class="field">
-            <label for="group-budget">Gift Budget ($)</label>
-            <input id="group-budget" name="budget" type="number" min="0" step="0.01" placeholder="25" required>
-          </div>
-        </div>
+      <span class="folder-serial">DISPATCH CONSOLE // PRIVACY PROTOCOL</span>
+    </div>
+
+    <header class="dossier-sheet">
+      <div class="sheet-header">
         <div>
-          <button id="create-group-btn" type="submit" class="btn-primary">Create Group</button>
+          <h1>Dispatch Console</h1>
+          <p class="lead">Configure roster and restricted pairs, execute draw once, and distribute single-use briefing links.</p>
         </div>
-      </form>
-    </section>
-
-    <!-- Active Group Workspace -->
-    <section id="group-section" class="card hidden">
-      <div class="card-header">
-        <h2 id="active-group-title">Group</h2>
-        <button id="reset-group-btn" type="button" class="btn-outline btn-sm">Start New Group</button>
+        <span id="console-status-stamp" class="stamp stamp-olive">CLEARANCE VERIFIED</span>
       </div>
 
-      <div class="meta-row">
-        <span><strong>Budget:</strong> <span id="active-group-budget"></span></span>
-        <span><strong>Status:</strong> <span id="active-group-status"></span></span>
-        <span><strong>Participants:</strong> <span id="active-group-count">0</span></span>
+      <!-- Live Privacy Ledger -->
+      <div class="privacy-ledger" aria-label="Live Privacy Ledger">
+        <div class="ledger-metrics">
+          <span class="ledger-cell">Participants: <strong id="ledger-participants">0</strong></span>
+          <span class="ledger-cell">Restricted pairs: <strong id="ledger-restricted">0</strong></span>
+        </div>
+        <span class="stamp stamp-olive stamp-inline">ORGANIZER BLINDNESS: ACTIVE</span>
       </div>
 
-      <div class="banner banner-info">
-        <span>Organizer token is saved securely in this browser session and sent with organizer actions.</span>
-      </div>
+      <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+      <div id="status-banner" class="banner banner-success hidden" role="status"></div>
 
-      <!-- Setup before draw -->
-      <div id="setup-panel">
-        <form id="add-participant-form" class="inline-row">
-          <div class="field">
-            <label for="participant-input">Add Participant(s)</label>
-            <input
-              id="participant-input"
-              type="text"
-              placeholder="Alice or Alice, Bob, Carol"
-              autocomplete="off"
-              required
-            >
-          </div>
-          <button id="add-participant-btn" type="submit" class="btn-secondary">Add</button>
-        </form>
+      <!-- Step 1: Initialize Operation -->
+      <section id="create-section">
+        <div class="section-heading-row" style="margin-bottom: 14px;">
+          <h2>01 // Initialize Operation</h2>
+          <button id="load-sample-btn" type="button" class="btn-ghost btn-sm">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"></path>
+            </svg>
+            <span>Load sample group</span>
+          </button>
+        </div>
 
-        <ul id="participants-list" class="pill-list" aria-label="Participants"></ul>
-
-        <hr class="divider">
-
-        <form id="add-offlimits-form" class="form-grid">
+        <form id="create-group-form" class="form-grid">
           <div class="form-grid form-grid-2">
             <div class="field">
-              <label for="offlimits-a">Off-Limits Person A</label>
-              <select id="offlimits-a"></select>
+              <label for="group-name">Operation / Group Name</label>
+              <input id="group-name" name="name" type="text" placeholder="Operation Winter Studio" required>
             </div>
             <div class="field">
-              <label for="offlimits-b">Off-Limits Person B</label>
-              <select id="offlimits-b"></select>
+              <label for="group-budget">Budget Cap ($)</label>
+              <input id="group-budget" name="budget" type="number" min="0" step="0.01" placeholder="30" required>
             </div>
           </div>
           <div>
-            <button id="add-offlimits-btn" type="submit" class="btn-outline">Mark Off-Limits Pair</button>
+            <button id="create-group-btn" type="submit" class="btn-primary">Create dossier</button>
           </div>
         </form>
+      </section>
 
-        <ul id="offlimits-list" class="pill-list" aria-label="Off-limits pairs"></ul>
-
-        <hr class="divider">
-
-        <div>
-          <button id="run-draw-btn" type="button" class="btn-primary">Run Secret Santa Draw</button>
-          <p class="muted" style="margin: 8px 0 0;">
-            Generates one private link per person. Assignments stay hidden from everyone except the recipient's Santa.
-          </p>
+      <!-- Active Group Workspace -->
+      <section id="group-section" class="hidden">
+        <div class="section-heading-row" style="margin-bottom: 12px;">
+          <h2 id="active-group-title">Operation</h2>
+          <button id="reset-group-btn" type="button" class="btn-ghost btn-sm">New dossier</button>
         </div>
-      </div>
 
-      <!-- Private links & dropout management after draw -->
-      <div id="drawn-panel" class="hidden">
-        <div class="card-header" style="margin-bottom: 10px;">
-          <h2>Private Reveal Links</h2>
-          <span class="muted">Share each link only with that participant</span>
+        <div class="meta-row">
+          <span><strong>Budget cap:</strong> <span id="active-group-budget"></span></span>
+          <span><strong>State:</strong> <span id="active-group-status"></span></span>
+          <span><strong>Roster:</strong> <span id="active-group-count">0</span></span>
         </div>
-        <ul id="tokens-list" class="token-list"></ul>
-      </div>
-    </section>
+
+        <div class="banner banner-info">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="10"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+          <span>Organizer clearance token is held in browser storage and attached to dispatch requests.</span>
+        </div>
+
+        <!-- Setup before draw -->
+        <div id="setup-panel">
+          <form id="add-participant-form" class="inline-row">
+            <div class="field">
+              <label for="participant-input">Add Agents / Participants</label>
+              <input
+                id="participant-input"
+                type="text"
+                placeholder="Aarav, Meera, Kabir"
+                autocomplete="off"
+                required
+              >
+            </div>
+            <button id="add-participant-btn" type="submit" class="btn-primary">Add</button>
+          </form>
+
+          <ul id="participants-list" class="pill-list" aria-label="Participants"></ul>
+
+          <hr class="divider">
+
+          <div class="section-heading-row">
+            <h3>Restricted pairs</h3>
+            <span class="muted">Blocked from drawing each other</span>
+          </div>
+
+          <form id="add-offlimits-form" class="form-grid">
+            <div class="form-grid form-grid-2">
+              <div class="field">
+                <label for="offlimits-a">Agent A</label>
+                <select id="offlimits-a"></select>
+              </div>
+              <div class="field">
+                <label for="offlimits-b">Agent B</label>
+                <select id="offlimits-b"></select>
+              </div>
+            </div>
+            <div>
+              <button id="add-offlimits-btn" type="submit" class="btn-secondary">Add restricted pair</button>
+            </div>
+          </form>
+
+          <ul id="offlimits-list" class="pill-list" aria-label="Restricted pairs"></ul>
+
+          <hr class="divider">
+
+          <div id="draw-inline-error" class="banner banner-error hidden" role="alert"></div>
+
+          <div>
+            <button id="run-draw-btn" type="button" class="btn-crimson">EXECUTE DRAW</button>
+            <p class="muted" style="margin: 10px 0 0;">
+              Issues one sealed briefing link per participant. Assignments remain inaccessible to dispatch.
+            </p>
+          </div>
+        </div>
+
+        <!-- Private links & dropout management after draw -->
+        <div id="drawn-panel" class="hidden">
+          <div class="section-heading-row" style="margin-bottom: 12px;">
+            <h3>Sealed briefing links</h3>
+            <span class="muted">Transmit each link only to the named participant</span>
+          </div>
+          <ul id="tokens-list" class="token-list"></ul>
+        </div>
+      </section>
+    </header>
   </main>
+
+  <!-- Dropout confirmation modal -->
+  <div id="dropout-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dropout-modal-title">
+    <div class="modal-dialog">
+      <div class="section-heading-row" style="margin-bottom: 8px;">
+        <h3 id="dropout-modal-title">AGENT DROPPED — REROUTE</h3>
+        <span class="stamp stamp-crimson stamp-inline">REROUTE</span>
+      </div>
+      <p id="dropout-modal-desc"></p>
+      <div class="modal-actions">
+        <button id="dropout-cancel-btn" type="button" class="btn-secondary btn-sm">Abort</button>
+        <button id="dropout-confirm-btn" type="button" class="btn-crimson btn-sm">Confirm reroute</button>
+      </div>
+    </div>
+  </div>
 
   <script src="./config.js"></script>
   <script src="./organizer.js"></script>

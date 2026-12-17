@@ -3,80 +3,116 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Secret Santa Sorted — Your Match</title>
+  <title>DOSSIER // SECRET SANTA, SORTED — Personal Briefing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <main class="container">
-    <header class="hero">
-      <div class="hero-badge">Private Secret Santa Reveal</div>
-      <h1>Your Secret Santa Match</h1>
-      <p>Only you can see who you drew using this private link.</p>
-    </header>
+    <div class="folder-tab-bar">
+      <div class="folder-tab">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 6h7l2 2h9v11H3z"></path>
+        </svg>
+        <span>DOSSIER // SECRET SANTA, SORTED</span>
+      </div>
+      <span class="folder-serial">PERSONAL BRIEFING // SINGLE-USE</span>
+    </div>
 
-    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
-    <div id="status-banner" class="banner banner-success hidden" role="status"></div>
+    <section class="dossier-sheet">
+      <div class="sheet-header">
+        <div>
+          <h1>Personal Briefing</h1>
+          <p class="lead">Confidential single-use target slip. Accessible exclusively via this token.</p>
+        </div>
+        <span id="briefing-stamp" class="stamp stamp-olive">CLEARANCE VERIFIED</span>
+      </div>
 
-    <section id="loading-card" class="card">
-      <div class="loading-box">
+      <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+      <div id="status-banner" class="banner banner-success hidden" role="status"></div>
+
+      <div id="loading-card" class="loading-box">
         <div class="spinner" aria-hidden="true"></div>
-        <span>Loading your Secret Santa assignment...</span>
-      </div>
-    </section>
-
-    <section id="reveal-section" class="card hidden">
-      <div class="card-header">
-        <h2 id="greeting-heading">Hello!</h2>
+        <span>Retrieving briefing slip...</span>
       </div>
 
-      <div class="meta-row">
-        <span><strong>Group:</strong> <span id="group-name"></span></span>
-        <span><strong>Budget:</strong> <span id="group-budget"></span></span>
-      </div>
+      <div id="reveal-section" class="briefing-slip hidden">
+        <div class="case-grid">
+          <div class="case-field"><span>Case No.: </span><strong id="case-number"></strong></div>
+          <div class="case-field"><span>Agent: </span><strong id="greeting-heading"></strong></div>
+          <div class="case-field"><span>Operation: </span><strong id="group-name"></strong></div>
+          <div class="case-field"><span>Timestamp: </span><strong id="briefing-timestamp"></strong></div>
+        </div>
 
-      <div class="gift-stage">
-        <button
-          id="gift-box-btn"
-          type="button"
-          class="gift-button"
-          aria-expanded="false"
-          aria-controls="reveal-card"
-        >
-          <span class="gift-lid"><span class="gift-bow"></span></span>
-          <span class="gift-box-body"></span>
-        </button>
-        <p id="gift-prompt" class="muted">Tap the gift box to unwrap your Secret Santa match!</p>
+        <div class="redaction-zone">
+          <button
+            id="redaction-overlay"
+            type="button"
+            class="redaction-overlay"
+            aria-expanded="false"
+            aria-controls="declassified-content"
+          >
+            <span class="redaction-cta">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                <circle cx="12" cy="12" r="2.5"></circle>
+              </svg>
+              <span>HOLD OR CLICK TO DECLASSIFY</span>
+            </span>
+          </button>
 
-        <div id="reveal-card" class="reveal-card hidden" aria-live="polite">
-          <div class="reveal-label">You are buying a gift for</div>
-          <h3 id="recipient-name" class="reveal-recipient"></h3>
+          <div id="declassified-content" class="declassified-content" aria-live="polite">
+            <div class="target-label">Assigned Target</div>
+            <h2 id="recipient-name" class="target-name"></h2>
+            <div class="budget-pill">Budget Cap: <span id="group-budget"></span></div>
 
-          <div class="wishlist-box">
-            <h3>Their Wishlist</h3>
-            <div id="recipient-wishlist-container"></div>
+            <div class="intel-notes">
+              <h3>Target Field Intel (Wishlist &amp; Notes)</h3>
+              <div id="recipient-wishlist-container"></div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="wishlist-section" class="card hidden">
-      <div class="card-header">
-        <h2>Your Wishlist</h2>
+    <section id="wishlist-section" class="dossier-sheet hidden">
+      <div class="sheet-header" style="margin-bottom: 16px;">
+        <div>
+          <h2>Field Report // Your Wishlist</h2>
+          <p class="lead">File up to 3 gift items plus allergies or dislikes for your assigned Santa.</p>
+        </div>
+        <span class="stamp stamp-crimson stamp-inline">FIELD REPORT</span>
       </div>
-      <p class="muted" style="margin-top: 0;">
-        Help your Secret Santa out! Enter items separated by commas or new lines.
-      </p>
+
       <form id="wishlist-form" class="form-grid">
+        <div class="wishlist-rows">
+          <div class="field">
+            <label for="wish-item-1">Item 01</label>
+            <input id="wish-item-1" type="text" placeholder="Pour-over coffee dripper" maxlength="140">
+          </div>
+          <div class="field">
+            <label for="wish-item-2">Item 02</label>
+            <input id="wish-item-2" type="text" placeholder="Merino wool socks" maxlength="140">
+          </div>
+          <div class="field">
+            <label for="wish-item-3">Item 03</label>
+            <input id="wish-item-3" type="text" placeholder="Hardcover sci-fi novel" maxlength="140">
+          </div>
+        </div>
+
         <div class="field">
-          <label for="wishlist-input">Wishlist Ideas</label>
+          <label for="wish-notes">Notes / Allergies / Dislikes</label>
           <textarea
-            id="wishlist-input"
-            placeholder="e.g. Cozy wool socks, Pour-over coffee dripper, Sci-fi novel"
-            required
+            id="wish-notes"
+            placeholder="No peanuts, unscented items preferred, size M"
+            maxlength="400"
           ></textarea>
         </div>
+
         <div>
-          <button id="save-wishlist-btn" type="submit" class="btn-secondary">Save Wishlist</button>
+          <button id="save-wishlist-btn" type="submit" class="btn-primary">Submit field report</button>
         </div>
       </form>
     </section>

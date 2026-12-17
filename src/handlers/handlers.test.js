@@ -325,6 +325,21 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
         participants: ['Alice', 'Bob', 'Carol', 'Dave'],
         offLimits: [['Alice', 'Bob'], ['Carol', 'Dave']]
       });
+
+      const res3 = await addParticipants({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
+        body: JSON.stringify({
+          offLimits: [['Alice', 'Bob']],
+          replaceOffLimits: true
+        })
+      });
+      assert.equal(res3.statusCode, 200);
+      assert.deepEqual(JSON.parse(res3.body), {
+        groupId,
+        participants: ['Alice', 'Bob', 'Carol', 'Dave'],
+        offLimits: [['Alice', 'Bob']]
+      });
     });
 
     it('returns 404 when group does not exist and 400 on invalid payload', async () => {
