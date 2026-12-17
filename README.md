@@ -1,23 +1,43 @@
 # secret-santa-sorted
 Secret Santa organizer with exclusion-aware draws and private reveals, built on AWS for Winter Hacks 2026
 
-## Local Tests
+## Run locally
 
-```bash
-npm test
-```
+No AWS account, credentials, or Docker required. [web/config.js](web/config.js) points to `http://127.0.0.1:3000`, and `STORAGE=file` persists data to `data/local-db.json`.
 
-## Deploy (AWS SAM + Static Frontend)
+1. Start the local API server on port `3000`:
+   ```powershell
+   npm run local:api
+   ```
+2. In a second terminal, start the static frontend on port `5173`:
+   ```powershell
+   npm run web:start
+   ```
+   Open `http://127.0.0.1:5173` in your browser.
+3. Run the live local API smoke test (while `npm run local:api` is running):
+   ```powershell
+   npm run local:smoke
+   ```
+4. Run the automated test suite:
+   ```powershell
+   npm test
+   ```
 
-Prerequisites: [AWS CLI](https://aws.amazon.com/cli/) configured with your credentials and [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
+## AWS tools used
 
-```bash
+Only the tools actually present and run in this repository are listed here (no live AWS cloud services, Docker, or `sam local` containers are running):
+
+- **AWS SAM template ([template.yaml](template.yaml)):** Defines the `AWS::Serverless::HttpApi`, six `AWS::Serverless::Function` handlers (`nodejs24.x`), and two on-demand (`PAY_PER_REQUEST`) `AWS::DynamoDB::Table` resources (`GroupsTable` and `AssignmentsTable`).
+- **AWS SAM CLI (`sam validate --region ap-south-1` and `sam build`):** Validates [template.yaml](template.yaml) and builds deployment artifacts into `.aws-sam\build` without containers or AWS credentials.
+- **AWS Lambda & DynamoDB DocumentClient interfaces:** Handlers accept API Gateway HTTP API v2 events and use the `@aws-sdk/lib-dynamodb` command interface via [src/lib/dynamo.js](src/lib/dynamo.js), which switches to the local JSON-file store when `STORAGE=file`.
+
+## Deploy (AWS SAM)
+
+When deploying to an AWS account later (requires configured AWS CLI credentials):
+
+```powershell
 sam build
 sam deploy --guided
 ```
 
-1. Copy the `ApiUrl` output from `sam deploy` into [web/config.js](web/config.js) (`apiBaseUrl`).
-2. Serve or host the static [web/](web/) folder (for example via AWS Amplify Hosting or any static web server).
-3. Organizer endpoints (`add-participants`, `run-draw`, `dropout-redraw`) require the `x-organizer-token` header returned once when creating a group.
-
-`template.yaml` provisions an API Gateway HTTP API, six single-purpose Node.js Lambdas, and two on-demand (`PAY_PER_REQUEST`) DynamoDB tables (`GroupsTable` and `AssignmentsTable`).
+Update `apiBaseUrl` in [web/config.js](web/config.js) with the deployed `ApiUrl` stack output before hosting [web/](web/).

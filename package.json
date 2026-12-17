@@ -4,6 +4,9 @@
   "private": true,
   "description": "Secret Santa organizer with exclusion-aware draws and private reveals",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test draw.test.js src/handlers/handlers.test.js server/local-server.test.js",
+    "local:api": "node server/local-server.js --storage=file --port=3000",
+    "web:start": "node server/web-server.js --port=5173",
+    "local:smoke": "node scripts/smoke-test.js"
   }
 }
