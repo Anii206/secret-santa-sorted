@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { draw } = require('../../draw');
+const { requireOrganizerAccess } = require('../lib/auth');
 const { getDocClient, getCommands, getTableNames } = require('../lib/dynamo');
 const { jsonResponse } = require('../lib/http');
 
@@ -15,25 +16,14 @@ const { jsonResponse } = require('../lib/http');
 function createHandler(deps = {}) {
   return async function handler(event) {
     try {
-      const groupId = event?.pathParameters?.groupId;
-      if (!groupId || typeof groupId !== 'string') {
-        return jsonResponse(400, { error: 'Path parameter "groupId" is required.' });
-      }
-
       const docClient = deps.docClient || getDocClient();
       const { GetCommand, PutCommand, UpdateCommand } = getCommands();
       const { groupsTable, assignmentsTable } = getTableNames();
 
-      const { Item: group } = await docClient.send(
-        new GetCommand({
-          TableName: groupsTable,
-          Key: { groupId }
-        })
-      );
+      const auth = await requireOrganizerAccess({ event, docClient, groupsTable, GetCommand });
+      if (auth.errorResponse) return auth.errorResponse;
+      const { groupId, group } = auth;
 
-      if (!group) {
-        return jsonResponse(404, { error: `Group "${groupId}" not found.` });
-      }
       if (group.status === 'DRAWN') {
         return jsonResponse(409, { error: 'Draw has already been run for this group.' });
       }

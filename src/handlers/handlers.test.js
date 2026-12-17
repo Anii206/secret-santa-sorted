@@ -127,9 +127,16 @@ function makeSuite() {
   };
 }
 
+async function createTestGroup(createGroup, name = 'Winter Hacks 2026', budget = 25) {
+  const res = await createGroup({
+    body: JSON.stringify({ name, budget })
+  });
+  return JSON.parse(res.body);
+}
+
 describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
   describe('create-group', () => {
-    it('creates a group with name and budget', async () => {
+    it('creates a group with name, budget, and one-time organizer token', async () => {
       const { createGroup, docClient } = makeSuite();
       const res = await createGroup({
         body: JSON.stringify({ name: 'Winter Hacks 2026', budget: 25 })
@@ -141,7 +148,14 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       assert.equal(body.name, 'Winter Hacks 2026');
       assert.equal(body.budget, 25);
       assert.equal(body.status, 'OPEN');
-      assert.ok(docClient.tables.get('SecretSantaGroups').has('group-1'));
+      assert.equal(typeof body.organizerToken, 'string');
+      assert.ok(body.organizerToken.length >= 20);
+
+      const stored = docClient.tables.get('SecretSantaGroups').get('group-1');
+      assert.ok(stored);
+      assert.equal('organizerToken' in stored, false);
+      assert.equal(typeof stored.organizerTokenHash, 'string');
+      assert.notEqual(stored.organizerTokenHash, body.organizerToken);
     });
 
     it('rejects invalid name, invalid budget, or malformed JSON', async () => {
@@ -158,13 +172,97 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
     });
   });
 
+  describe('organizer token authorization', () => {
+    it('rejects run-draw without an organizer token', async () => {
+      const { createGroup, addParticipants, runDraw } = makeSuite();
+      const { groupId, organizerToken } = await createTestGroup(createGroup);
+
+      await addParticipants({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
+        body: JSON.stringify({ participants: ['Alice', 'Bob', 'Carol'] })
+      });
+
+      const res = await runDraw({ pathParameters: { groupId } });
+      assert.equal(res.statusCode, 401);
+      assert.match(JSON.parse(res.body).error, /organizer token is required/i);
+    });
+
+    it('rejects dropout-redraw without an organizer token', async () => {
+      const { createGroup, addParticipants, runDraw, dropoutRedraw } = makeSuite();
+      const { groupId, organizerToken } = await createTestGroup(createGroup);
+
+      await addParticipants({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
+        body: JSON.stringify({ participants: ['Alice', 'Bob', 'Carol'] })
+      });
+      await runDraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken }
+      });
+
+      const res = await dropoutRedraw({
+        pathParameters: { groupId },
+        body: JSON.stringify({ participant: 'Bob' })
+      });
+      assert.equal(res.statusCode, 401);
+      assert.match(JSON.parse(res.body).error, /organizer token is required/i);
+    });
+
+    it('rejects a participant token on organizer endpoints', async () => {
+      const { createGroup, addParticipants, runDraw, dropoutRedraw } = makeSuite();
+      const { groupId, organizerToken } = await createTestGroup(createGroup);
+
+      await addParticipants({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
+        body: JSON.stringify({ participants: ['Alice', 'Bob', 'Carol'] })
+      });
+
+      const drawRes = await runDraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken }
+      });
+      const { tokens } = JSON.parse(drawRes.body);
+      const participantToken = tokens.Alice;
+
+      // Participant token rejected on add-participants
+      const addWithParticipant = await addParticipants({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': participantToken },
+        body: JSON.stringify({ participants: ['Dave'] })
+      });
+      assert.equal(addWithParticipant.statusCode, 403);
+      assert.match(JSON.parse(addWithParticipant.body).error, /invalid organizer token/i);
+
+      // Participant token rejected on run-draw (both header styles)
+      const drawWithParticipant = await runDraw({
+        pathParameters: { groupId },
+        headers: { authorization: `Bearer ${participantToken}` }
+      });
+      assert.equal(drawWithParticipant.statusCode, 403);
+      assert.match(JSON.parse(drawWithParticipant.body).error, /invalid organizer token/i);
+
+      // Participant token rejected on dropout-redraw
+      const dropoutWithParticipant = await dropoutRedraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': participantToken },
+        body: JSON.stringify({ participant: 'Bob' })
+      });
+      assert.equal(dropoutWithParticipant.statusCode, 403);
+      assert.match(JSON.parse(dropoutWithParticipant.body).error, /invalid organizer token/i);
+    });
+  });
+
   describe('add-participants', () => {
     it('adds unique participants and off-limits pairs', async () => {
       const { createGroup, addParticipants } = makeSuite();
-      await createGroup({ body: JSON.stringify({ name: 'Office Party', budget: 30 }) });
+      const { groupId, organizerToken } = await createTestGroup(createGroup, 'Office Party', 30);
 
       const res1 = await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({
           participants: ['Alice', 'Bob', 'Carol'],
           offLimits: [['Alice', 'Bob']]
@@ -172,13 +270,14 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       });
       assert.equal(res1.statusCode, 200);
       assert.deepEqual(JSON.parse(res1.body), {
-        groupId: 'group-1',
+        groupId,
         participants: ['Alice', 'Bob', 'Carol'],
         offLimits: [['Alice', 'Bob']]
       });
 
       const res2 = await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({
           participants: ['Bob', 'Dave'],
           offLimits: [['Carol', 'Dave']]
@@ -186,22 +285,26 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       });
       assert.equal(res2.statusCode, 200);
       assert.deepEqual(JSON.parse(res2.body), {
-        groupId: 'group-1',
+        groupId,
         participants: ['Alice', 'Bob', 'Carol', 'Dave'],
         offLimits: [['Alice', 'Bob'], ['Carol', 'Dave']]
       });
     });
 
     it('returns 404 when group does not exist and 400 on invalid payload', async () => {
-      const { addParticipants } = makeSuite();
+      const { createGroup, addParticipants } = makeSuite();
+      const { groupId, organizerToken } = await createTestGroup(createGroup);
+
       const notFound = await addParticipants({
         pathParameters: { groupId: 'missing' },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({ participants: ['Alice'] })
       });
       assert.equal(notFound.statusCode, 404);
 
       const badBody = await addParticipants({
-        pathParameters: { groupId: 'missing' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({})
       });
       assert.equal(badBody.statusCode, 400);
@@ -213,9 +316,10 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       const { createGroup, addParticipants, runDraw, getAssignment, submitWishlist, docClient } =
         makeSuite();
 
-      await createGroup({ body: JSON.stringify({ name: 'Friends', budget: 50 }) });
+      const { groupId, organizerToken } = await createTestGroup(createGroup, 'Friends', 50);
       await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({
           participants: ['Alice', 'Bob', 'Carol', 'Dave'],
           offLimits: [
@@ -225,18 +329,22 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
         })
       });
       await submitWishlist({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
         body: JSON.stringify({ participant: 'Carol', wishlist: ['Coffee beans', 'Scarf'] })
       });
 
-      const drawRes = await runDraw({ pathParameters: { groupId: 'group-1' } });
+      const drawRes = await runDraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken }
+      });
       assert.equal(drawRes.statusCode, 200);
       const drawBody = JSON.parse(drawRes.body);
 
       assert.equal(drawBody.status, 'DRAWN');
       assert.deepEqual(Object.keys(drawBody.tokens).sort(), ['Alice', 'Bob', 'Carol', 'Dave']);
-      // Privacy: draw response contains NO recipients anywhere
+      // Privacy: draw response contains NO recipients and never repeats organizerToken
       assert.equal('assignments' in drawBody, false);
+      assert.equal('organizerToken' in drawBody, false);
 
       // Assignments table is keyed by private token
       const storedTokens = docClient.tables.get('SecretSantaAssignments');
@@ -281,11 +389,15 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       assert.notEqual(carolRes.recipient, 'Dave');
 
       // Cannot re-run draw or add participants after draw
-      const rerunRes = await runDraw({ pathParameters: { groupId: 'group-1' } });
+      const rerunRes = await runDraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken }
+      });
       assert.equal(rerunRes.statusCode, 409);
 
       const postAddRes = await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({ participants: ['Eve'] })
       });
       assert.equal(postAddRes.statusCode, 409);
@@ -294,20 +406,24 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
     it('returns a clear 400 error when no valid draw exists without writing assignments', async () => {
       const { createGroup, addParticipants, runDraw, docClient } = makeSuite();
 
-      await createGroup({ body: JSON.stringify({ name: 'Impossible', budget: 15 }) });
+      const { groupId, organizerToken } = await createTestGroup(createGroup, 'Impossible', 15);
       await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({
           participants: ['Alice', 'Bob', 'Carol'],
           offLimits: [['Alice', 'Bob']]
         })
       });
 
-      const drawRes = await runDraw({ pathParameters: { groupId: 'group-1' } });
+      const drawRes = await runDraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken }
+      });
       assert.equal(drawRes.statusCode, 400);
       assert.match(JSON.parse(drawRes.body).error, /no valid secret santa draw exists/i);
       assert.equal(docClient.tables.get('SecretSantaAssignments').size, 0);
-      assert.equal(docClient.tables.get('SecretSantaGroups').get('group-1').status, 'OPEN');
+      assert.equal(docClient.tables.get('SecretSantaGroups').get(groupId).status, 'OPEN');
     });
 
     it('returns 404 for unknown reveal token', async () => {
@@ -321,17 +437,23 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
     it('accepts wishlist submission via private token after draw', async () => {
       const { createGroup, addParticipants, runDraw, submitWishlist, getAssignment } = makeSuite();
 
-      await createGroup({ body: JSON.stringify({ name: 'Family', budget: 40 }) });
+      const { groupId, organizerToken } = await createTestGroup(createGroup, 'Family', 40);
       await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({ participants: ['Alice', 'Bob'] })
       });
       const drawBody = JSON.parse(
-        (await runDraw({ pathParameters: { groupId: 'group-1' } })).body
+        (
+          await runDraw({
+            pathParameters: { groupId },
+            headers: { 'x-organizer-token': organizerToken }
+          })
+        ).body
       );
 
       const wishRes = await submitWishlist({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
         body: JSON.stringify({
           token: drawBody.tokens.Alice,
           wishlist: 'Board game'
@@ -339,7 +461,7 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       });
       assert.equal(wishRes.statusCode, 200);
       assert.deepEqual(JSON.parse(wishRes.body), {
-        groupId: 'group-1',
+        groupId,
         participant: 'Alice',
         wishlist: 'Board game'
       });
@@ -357,14 +479,20 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       const { createGroup, addParticipants, runDraw, getAssignment, dropoutRedraw, docClient } =
         makeSuite();
 
-      await createGroup({ body: JSON.stringify({ name: 'Engineering', budget: 35 }) });
+      const { groupId, organizerToken } = await createTestGroup(createGroup, 'Engineering', 35);
       await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({ participants: ['Alice', 'Bob', 'Carol', 'Dave', 'Eve'] })
       });
 
       const drawBody = JSON.parse(
-        (await runDraw({ pathParameters: { groupId: 'group-1' } })).body
+        (
+          await runDraw({
+            pathParameters: { groupId },
+            headers: { 'x-organizer-token': organizerToken }
+          })
+        ).body
       );
       const before = {};
       for (const p of ['Alice', 'Bob', 'Carol', 'Dave', 'Eve']) {
@@ -375,14 +503,15 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
       }
 
       const dropoutRes = await dropoutRedraw({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({ participant: 'Bob' })
       });
       assert.equal(dropoutRes.statusCode, 200);
 
       const dropoutBody = JSON.parse(dropoutRes.body);
       assert.deepEqual(dropoutBody, {
-        groupId: 'group-1',
+        groupId,
         status: 'DRAWN',
         removedParticipant: 'Bob',
         remainingCount: 4
@@ -417,15 +546,20 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
     it('returns 400 if dropout leaves fewer than 2 participants or impossible constraints', async () => {
       const { createGroup, addParticipants, runDraw, dropoutRedraw } = makeSuite();
 
-      await createGroup({ body: JSON.stringify({ name: 'Duo', budget: 20 }) });
+      const { groupId, organizerToken } = await createTestGroup(createGroup, 'Duo', 20);
       await addParticipants({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({ participants: ['Alice', 'Bob'] })
       });
-      await runDraw({ pathParameters: { groupId: 'group-1' } });
+      await runDraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken }
+      });
 
       const res = await dropoutRedraw({
-        pathParameters: { groupId: 'group-1' },
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
         body: JSON.stringify({ participant: 'Bob' })
       });
       assert.equal(res.statusCode, 400);

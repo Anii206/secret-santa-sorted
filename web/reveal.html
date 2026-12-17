@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secret Santa Sorted — Your Match</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-badge">Private Secret Santa Reveal</div>
+      <h1>Your Secret Santa Match</h1>
+      <p>Only you can see who you drew using this private link.</p>
+    </header>
+
+    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+    <div id="status-banner" class="banner banner-success hidden" role="status"></div>
+
+    <section id="loading-card" class="card">
+      <div class="loading-box">
+        <div class="spinner" aria-hidden="true"></div>
+        <span>Loading your Secret Santa assignment...</span>
+      </div>
+    </section>
+
+    <section id="reveal-section" class="card hidden">
+      <div class="card-header">
+        <h2 id="greeting-heading">Hello!</h2>
+      </div>
+
+      <div class="meta-row">
+        <span><strong>Group:</strong> <span id="group-name"></span></span>
+        <span><strong>Budget:</strong> <span id="group-budget"></span></span>
+      </div>
+
+      <div class="gift-stage">
+        <button
+          id="gift-box-btn"
+          type="button"
+          class="gift-button"
+          aria-expanded="false"
+          aria-controls="reveal-card"
+        >
+          <span class="gift-lid"><span class="gift-bow"></span></span>
+          <span class="gift-box-body"></span>
+        </button>
+        <p id="gift-prompt" class="muted">Tap the gift box to unwrap your Secret Santa match!</p>
+
+        <div id="reveal-card" class="reveal-card hidden" aria-live="polite">
+          <div class="reveal-label">You are buying a gift for</div>
+          <h3 id="recipient-name" class="reveal-recipient"></h3>
+
+          <div class="wishlist-box">
+            <h3>Their Wishlist</h3>
+            <div id="recipient-wishlist-container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="wishlist-section" class="card hidden">
+      <div class="card-header">
+        <h2>Your Wishlist</h2>
+      </div>
+      <p class="muted" style="margin-top: 0;">
+        Help your Secret Santa out! Enter items separated by commas or new lines.
+      </p>
+      <form id="wishlist-form" class="form-grid">
+        <div class="field">
+          <label for="wishlist-input">Wishlist Ideas</label>
+          <textarea
+            id="wishlist-input"
+            placeholder="e.g. Cozy wool socks, Pour-over coffee dripper, Sci-fi novel"
+            required
+          ></textarea>
+        </div>
+        <div>
+          <button id="save-wishlist-btn" type="submit" class="btn-secondary">Save Wishlist</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="./config.js"></script>
+  <script src="./reveal.js"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 'use strict';
 
+const { requireOrganizerAccess } = require('../lib/auth');
 const { getDocClient, getCommands, getTableNames } = require('../lib/dynamo');
 const { jsonResponse, parseJsonBody } = require('../lib/http');
 
@@ -64,10 +65,13 @@ function validateNewOffLimits(offLimits) {
 function createHandler(deps = {}) {
   return async function handler(event) {
     try {
-      const groupId = event?.pathParameters?.groupId;
-      if (!groupId || typeof groupId !== 'string') {
-        return jsonResponse(400, { error: 'Path parameter "groupId" is required.' });
-      }
+      const docClient = deps.docClient || getDocClient();
+      const { GetCommand, UpdateCommand } = getCommands();
+      const { groupsTable } = getTableNames();
+
+      const auth = await requireOrganizerAccess({ event, docClient, groupsTable, GetCommand });
+      if (auth.errorResponse) return auth.errorResponse;
+      const { groupId, group } = auth;
 
       const body = parseJsonBody(event);
       if (body.participants === undefined && body.offLimits === undefined) {
@@ -77,20 +81,6 @@ function createHandler(deps = {}) {
       const newParticipants = body.participants !== undefined ? validateNewParticipants(body.participants) : [];
       const newOffLimits = body.offLimits !== undefined ? validateNewOffLimits(body.offLimits) : [];
 
-      const docClient = deps.docClient || getDocClient();
-      const { GetCommand, UpdateCommand } = getCommands();
-      const { groupsTable } = getTableNames();
-
-      const { Item: group } = await docClient.send(
-        new GetCommand({
-          TableName: groupsTable,
-          Key: { groupId }
-        })
-      );
-
-      if (!group) {
-        return jsonResponse(404, { error: `Group "${groupId}" not found.` });
-      }
       if (group.status === 'DRAWN') {
         return jsonResponse(409, { error: 'Cannot modify participants or off-limits after the draw has been run.' });
       }

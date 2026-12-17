@@ -26,6 +26,8 @@ Resources:
           - '*'
         AllowHeaders:
           - content-type
+          - x-organizer-token
+          - authorization
 
   GroupsTable:
     Type: AWS::DynamoDB::Table

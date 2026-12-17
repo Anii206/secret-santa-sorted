@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secret Santa Sorted — Organizer</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-badge">Winter Gift Exchange</div>
+      <h1>Secret Santa Sorted</h1>
+      <p>Exclusion-aware draws &amp; private reveal links. Nobody peeks, not even the organizer.</p>
+    </header>
+
+    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+    <div id="status-banner" class="banner banner-success hidden" role="status"></div>
+
+    <!-- Step 1: Create Group -->
+    <section id="create-section" class="card">
+      <div class="card-header">
+        <h2>1. Create a Secret Santa Group</h2>
+      </div>
+      <form id="create-group-form" class="form-grid">
+        <div class="form-grid form-grid-2">
+          <div class="field">
+            <label for="group-name">Group Name</label>
+            <input id="group-name" name="name" type="text" placeholder="e.g. Winter Hacks 2026" required>
+          </div>
+          <div class="field">
+            <label for="group-budget">Gift Budget ($)</label>
+            <input id="group-budget" name="budget" type="number" min="0" step="0.01" placeholder="25" required>
+          </div>
+        </div>
+        <div>
+          <button id="create-group-btn" type="submit" class="btn-primary">Create Group</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Active Group Workspace -->
+    <section id="group-section" class="card hidden">
+      <div class="card-header">
+        <h2 id="active-group-title">Group</h2>
+        <button id="reset-group-btn" type="button" class="btn-outline btn-sm">Start New Group</button>
+      </div>
+
+      <div class="meta-row">
+        <span><strong>Budget:</strong> <span id="active-group-budget"></span></span>
+        <span><strong>Status:</strong> <span id="active-group-status"></span></span>
+        <span><strong>Participants:</strong> <span id="active-group-count">0</span></span>
+      </div>
+
+      <div class="banner banner-info">
+        <span>Organizer token is saved securely in this browser session and sent with organizer actions.</span>
+      </div>
+
+      <!-- Setup before draw -->
+      <div id="setup-panel">
+        <form id="add-participant-form" class="inline-row">
+          <div class="field">
+            <label for="participant-input">Add Participant(s)</label>
+            <input
+              id="participant-input"
+              type="text"
+              placeholder="Alice or Alice, Bob, Carol"
+              autocomplete="off"
+              required
+            >
+          </div>
+          <button id="add-participant-btn" type="submit" class="btn-secondary">Add</button>
+        </form>
+
+        <ul id="participants-list" class="pill-list" aria-label="Participants"></ul>
+
+        <hr class="divider">
+
+        <form id="add-offlimits-form" class="form-grid">
+          <div class="form-grid form-grid-2">
+            <div class="field">
+              <label for="offlimits-a">Off-Limits Person A</label>
+              <select id="offlimits-a"></select>
+            </div>
+            <div class="field">
+              <label for="offlimits-b">Off-Limits Person B</label>
+              <select id="offlimits-b"></select>
+            </div>
+          </div>
+          <div>
+            <button id="add-offlimits-btn" type="submit" class="btn-outline">Mark Off-Limits Pair</button>
+          </div>
+        </form>
+
+        <ul id="offlimits-list" class="pill-list" aria-label="Off-limits pairs"></ul>
+
+        <hr class="divider">
+
+        <div>
+          <button id="run-draw-btn" type="button" class="btn-primary">Run Secret Santa Draw</button>
+          <p class="muted" style="margin: 8px 0 0;">
+            Generates one private link per person. Assignments stay hidden from everyone except the recipient's Santa.
+          </p>
+        </div>
+      </div>
+
+      <!-- Private links & dropout management after draw -->
+      <div id="drawn-panel" class="hidden">
+        <div class="card-header" style="margin-bottom: 10px;">
+          <h2>Private Reveal Links</h2>
+          <span class="muted">Share each link only with that participant</span>
+        </div>
+        <ul id="tokens-list" class="token-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="./config.js"></script>
+  <script src="./organizer.js"></script>
+</body>
+</html>
