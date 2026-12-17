@@ -1,0 +1,168 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Secret Santa Sorted backend (API Gateway HTTP API, Lambdas, DynamoDB on-demand)
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    CodeUri: .
+    MemorySize: 128
+    Timeout: 10
+    Environment:
+      Variables:
+        GROUPS_TABLE: !Ref GroupsTable
+        ASSIGNMENTS_TABLE: !Ref AssignmentsTable
+
+Resources:
+  SecretSantaApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowOrigins:
+          - '*'
+        AllowHeaders:
+          - content-type
+
+  GroupsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: groupId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: groupId
+          KeyType: HASH
+
+  AssignmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: token
+          AttributeType: S
+        - AttributeName: groupId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: token
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: GroupIndex
+          KeySchema:
+            - AttributeName: groupId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  CreateGroupFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/create-group.handler
+      Policies:
+        - DynamoDBWritePolicy:
+            TableName: !Ref GroupsTable
+      Events:
+        CreateGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaApi
+            Path: /groups
+            Method: POST
+
+  AddParticipantsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/add-participants.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref GroupsTable
+      Events:
+        AddParticipants:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaApi
+            Path: /groups/{groupId}/participants
+            Method: POST
+
+  RunDrawFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/run-draw.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref GroupsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AssignmentsTable
+      Events:
+        RunDraw:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaApi
+            Path: /groups/{groupId}/draw
+            Method: POST
+
+  GetAssignmentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/get-assignment.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AssignmentsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref GroupsTable
+      Events:
+        GetAssignment:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaApi
+            Path: /assignments/{token}
+            Method: GET
+
+  SubmitWishlistFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/submit-wishlist.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref GroupsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref AssignmentsTable
+      Events:
+        SubmitWishlist:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaApi
+            Path: /groups/{groupId}/wishlist
+            Method: POST
+
+  DropoutRedrawFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/dropout-redraw.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref GroupsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AssignmentsTable
+      Events:
+        DropoutRedraw:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaApi
+            Path: /groups/{groupId}/dropout
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the Secret Santa HTTP API
+    Value: !Sub 'https://${SecretSantaApi}.execute-api.${AWS::Region}.amazonaws.com'
+  GroupsTableName:
+    Description: DynamoDB table storing groups, participants, off-limits, and wishlists
+    Value: !Ref GroupsTable
+  AssignmentsTableName:
+    Description: DynamoDB table storing Secret Santa assignments keyed by private token
+    Value: !Ref AssignmentsTable
