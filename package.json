@@ -1,0 +1,9 @@
+{
+  "name": "secret-santa-sorted",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Secret Santa organizer with exclusion-aware draws and private reveals",
+  "scripts": {
+    "test": "node --test"
+  }
+}
