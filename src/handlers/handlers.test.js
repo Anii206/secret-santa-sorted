@@ -173,6 +173,42 @@ describe('Secret Santa Lambda handlers (mocked DynamoDB)', () => {
   });
 
   describe('organizer token authorization', () => {
+    it('rejects add-participants without an organizer token', async () => {
+      const { createGroup, addParticipants } = makeSuite();
+      const { groupId } = await createTestGroup(createGroup);
+
+      const res = await addParticipants({
+        pathParameters: { groupId },
+        body: JSON.stringify({ participants: ['Alice', 'Bob'] })
+      });
+      assert.equal(res.statusCode, 401);
+      assert.match(JSON.parse(res.body).error, /organizer token is required/i);
+    });
+
+    it('rejects a participant token on add-participants', async () => {
+      const { createGroup, addParticipants, runDraw } = makeSuite();
+      const { groupId, organizerToken } = await createTestGroup(createGroup);
+
+      await addParticipants({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken },
+        body: JSON.stringify({ participants: ['Alice', 'Bob', 'Carol'] })
+      });
+      const drawRes = await runDraw({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': organizerToken }
+      });
+      const { tokens } = JSON.parse(drawRes.body);
+
+      const res = await addParticipants({
+        pathParameters: { groupId },
+        headers: { 'x-organizer-token': tokens.Alice },
+        body: JSON.stringify({ participants: ['Dave'] })
+      });
+      assert.equal(res.statusCode, 403);
+      assert.match(JSON.parse(res.body).error, /invalid organizer token/i);
+    });
+
     it('rejects run-draw without an organizer token', async () => {
       const { createGroup, addParticipants, runDraw } = makeSuite();
       const { groupId, organizerToken } = await createTestGroup(createGroup);
