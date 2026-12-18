@@ -1,13 +1,21 @@
 ---
 name: crafted-ui
-description: Classified Dossier design system for Secret Santa, Sorted. Use whenever editing /web.
+description: Warm coral-red and cream modern holiday app design system for Secret Santa, Sorted. Use whenever editing /web.
 ---
-# Classified Dossier UI Rules
-- Theme: Cold-war / modern intelligence briefing folder — zero snowflakes, zero Christmas clichés, zero emojis, zero generic SaaS gradients.
-- Palette: Manila folder base (#EFE9DC), crisp dossier sheet (#FAF7F0), carbon black ink (#141414), typewriter gray (#5C5852), stamp crimson (#C82828), olive clearance (#2D4A3E), and solid 1.5px black/ink borders (#141414).
-- Typography: Google Fonts — "Space Grotesk" (bold, tight tracking) for headers + "IBM Plex Mono" for labels, IDs, tokens, timestamps, and buttons.
+# Warm Holiday App UI Rules
+- Palette:
+  - Header & Primary Accent: Warm muted coral-red (#C9524E).
+  - Page Background: Warm cream / oatmeal (#EFECE6).
+  - Elevated Cards & Badges: Pure white (#FFFFFF) with 16px–20px border-radius and a very soft shadow (0 8px 24px rgba(43, 43, 43, 0.06)).
+  - Primary Ink, Primary Buttons & Icon Circles: Deep charcoal (#2B2B2B).
+  - Secondary Text: Muted warm gray (#8C857B).
+  - Subtle Borders: #E2DDD4.
+- Typography (Google Fonts):
+  - Display & Section Headings: "Bebas Neue" or "Oswald" (bold, tall, condensed, uppercase, tight line-height). Alternate key words between charcoal (#2B2B2B) and coral-red (#C9524E) for hero headlines.
+  - Body, Inputs & UI Labels: "Plus Jakarta Sans" (clean, friendly geometric sans).
 - Visual Signatures:
-  - Subtle dotted/grid ledger lines or folder-tab header at the top ("DOSSIER // SECRET SANTA, SORTED").
-  - Tilted rubber-stamp badges (CSS border + uppercase mono + slight -3deg rotation) for statuses like "CLEARANCE VERIFIED", "DRAW LOCKED", and "REROUTED".
-  - Hard 3px offset shadows (3px 3px 0 #141414) on primary cards and buttons, with a crisp press-down active state.
-  - Redaction bars: Sensitive info starts covered in solid black blocks (#141414) and smoothly wipes away on click.
+  - Mobile-first app shell: Centered container (max-width 480px on reveal.html, max-width 560px on index.html) with generous padding and clean vertical rhythm.
+  - Coral-red top header banner transitioning cleanly into the warm cream body, with a minimal flat-vector inline SVG of a peeking Santa / scalloped snow edge (zero emojis, zero photographic images).
+  - Overlapping floating white card: Positioned to overlap the bottom edge of the coral-red header, holding circular charcoal (#2B2B2B) quick-action buttons with crisp coral-red/white inline SVGs and small labels underneath.
+  - List rows: Clean horizontal layout with a rounded white square icon/initial tile (48x48px, 14px radius) on the left and clean title + muted subtitle/actions on the right.
+  - Primary CTA buttons: Full-width solid charcoal (#2B2B2B) with white text and crisp 6px–10px corners.

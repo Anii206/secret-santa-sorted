@@ -3,118 +3,128 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DOSSIER // SECRET SANTA, SORTED — Personal Briefing</title>
+  <title>Secret Santa, Sorted — Your Match</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
-<body>
-  <main class="container">
-    <div class="folder-tab-bar">
-      <div class="folder-tab">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 6h7l2 2h9v11H3z"></path>
-        </svg>
-        <span>DOSSIER // SECRET SANTA, SORTED</span>
+<body class="page-reveal">
+  <header class="hero-banner">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="hero-tag">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="8" width="18" height="4" rx="1"></rect>
+            <path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"></path>
+            <path d="M12 8a2.5 2.5 0 1 1 0-5c2 0 3 2.5 0 5zm0 0a2.5 2.5 0 1 0 0-5c-2 0-3 2.5 0 5z"></path>
+          </svg>
+          <span>SECRET SANTA, SORTED</span>
+        </div>
+        <p id="participant-banner-greeting" class="hero-sub">Private invite link</p>
       </div>
-      <span class="folder-serial">PERSONAL BRIEFING // SINGLE-USE</span>
+
+      <!-- Minimal flat-vector peeking Santa -->
+      <svg class="peeking-santa" viewBox="0 0 140 124" aria-hidden="true">
+        <path d="M40 52 C42 22, 74 10, 102 22 C112 26, 118 38, 115 48 L98 46 C94 34, 72 30, 56 48 Z" fill="#A83E3A"></path>
+        <circle cx="114" cy="46" r="10" fill="#FFFFFF"></circle>
+        <path d="M36 54 C42 20, 86 14, 100 44 Z" fill="#E0645F"></path>
+        <rect x="38" y="54" width="60" height="42" rx="22" fill="#FCE1D2"></rect>
+        <rect x="32" y="45" width="72" height="16" rx="8" fill="#FFFFFF"></rect>
+        <circle cx="57" cy="70" r="3.2" fill="#2B2B2B"></circle>
+        <circle cx="79" cy="70" r="3.2" fill="#2B2B2B"></circle>
+        <circle cx="49" cy="77" r="4.5" fill="#F29E99" opacity="0.75"></circle>
+        <circle cx="87" cy="77" r="4.5" fill="#F29E99" opacity="0.75"></circle>
+        <circle cx="68" cy="75" r="4.2" fill="#C9524E"></circle>
+        <path d="M36 78 C36 106, 50 116, 68 116 C86 116, 100 106, 100 78 C92 84, 82 84, 74 82 C70 81, 66 81, 62 82 C54 84, 44 84, 36 78 Z" fill="#FFFFFF"></path>
+        <path d="M68 78 C60 76, 51 80, 48 87 C56 88, 63 85, 68 82 C73 85, 80 88, 88 87 C85 80, 76 76, 68 78 Z" fill="#F5F3EE"></path>
+        <rect x="18" y="96" width="20" height="16" rx="8" fill="#2B2B2B"></rect>
+        <rect x="98" y="96" width="20" height="16" rx="8" fill="#2B2B2B"></rect>
+      </svg>
     </div>
 
-    <section class="dossier-sheet">
-      <div class="sheet-header">
-        <div>
-          <h1>Personal Briefing</h1>
-          <p class="lead">Confidential single-use target slip. Accessible exclusively via this token.</p>
-        </div>
-        <span id="briefing-stamp" class="stamp stamp-olive">CLEARANCE VERIFIED</span>
+    <!-- Scalloped snow edge transition into warm cream -->
+    <svg class="snow-edge" viewBox="0 0 1200 24" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 24 L0 12 Q30 0 60 12 T120 12 T180 12 T240 12 T300 12 T360 12 T420 12 T480 12 T540 12 T600 12 T660 12 T720 12 T780 12 T840 12 T900 12 T960 12 T1020 12 T1080 12 T1140 12 T1200 12 L1200 24 Z" fill="#EFECE6"></path>
+    </svg>
+  </header>
+
+  <main class="app-shell">
+    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+    <div id="status-banner" class="banner banner-success hidden" role="status"></div>
+
+    <div id="loading-card" class="card loading-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>Opening your Secret Santa invite...</span>
+    </div>
+
+    <!-- Pre-Reveal Welcome Screen -->
+    <section id="pre-reveal-view" class="splash-wrap hidden" aria-live="polite">
+      <h1 class="splash-headline">
+        <span class="word-ink">THIS</span> <span class="word-coral">CHRISTMAS</span><br>
+        <span class="word-ink">BE A</span> <span class="word-coral">SECRET</span><br>
+        <span class="word-ink">SANTA!</span>
+      </h1>
+
+      <p id="pre-reveal-subtitle" class="splash-subtitle">
+        <strong id="group-name"></strong> • Gift budget <strong id="group-budget"></strong>
+      </p>
+
+      <button id="reveal-match-btn" type="button" class="btn-primary">Reveal My Match</button>
+    </section>
+
+    <!-- Post-Reveal Match Card -->
+    <section id="revealed-view" class="card match-card hidden" aria-live="polite">
+      <span class="match-kicker">Your Secret Santa Match</span>
+      <h2 id="recipient-name" class="match-name"></h2>
+
+      <div class="match-meta">
+        <span id="revealed-group-name" class="meta-badge"></span>
+        <span class="meta-badge meta-badge-coral">Budget <span id="revealed-budget"></span></span>
       </div>
 
-      <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
-      <div id="status-banner" class="banner banner-success hidden" role="status"></div>
-
-      <div id="loading-card" class="loading-box">
-        <div class="spinner" aria-hidden="true"></div>
-        <span>Retrieving briefing slip...</span>
-      </div>
-
-      <div id="reveal-section" class="briefing-slip hidden">
-        <div class="case-grid">
-          <div class="case-field"><span>Case No.: </span><strong id="case-number"></strong></div>
-          <div class="case-field"><span>Agent: </span><strong id="greeting-heading"></strong></div>
-          <div class="case-field"><span>Operation: </span><strong id="group-name"></strong></div>
-          <div class="case-field"><span>Timestamp: </span><strong id="briefing-timestamp"></strong></div>
-        </div>
-
-        <div class="redaction-zone">
-          <button
-            id="redaction-overlay"
-            type="button"
-            class="redaction-overlay"
-            aria-expanded="false"
-            aria-controls="declassified-content"
-          >
-            <span class="redaction-cta">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                <circle cx="12" cy="12" r="2.5"></circle>
-              </svg>
-              <span>HOLD OR CLICK TO DECLASSIFY</span>
-            </span>
-          </button>
-
-          <div id="declassified-content" class="declassified-content" aria-live="polite">
-            <div class="target-label">Assigned Target</div>
-            <h2 id="recipient-name" class="target-name"></h2>
-            <div class="budget-pill">Budget Cap: <span id="group-budget"></span></div>
-
-            <div class="intel-notes">
-              <h3>Target Field Intel (Wishlist &amp; Notes)</h3>
-              <div id="recipient-wishlist-container"></div>
-            </div>
-          </div>
-        </div>
+      <div class="match-wishlist-box">
+        <h3 class="match-wishlist-heading">Their Wishlist &amp; Notes</h3>
+        <div id="recipient-wishlist-container"></div>
       </div>
     </section>
 
-    <section id="wishlist-section" class="dossier-sheet hidden">
-      <div class="sheet-header" style="margin-bottom: 16px;">
-        <div>
-          <h2>Field Report // Your Wishlist</h2>
-          <p class="lead">File up to 3 gift items plus allergies or dislikes for your assigned Santa.</p>
-        </div>
-        <span class="stamp stamp-crimson stamp-inline">FIELD REPORT</span>
+    <!-- Your Wishlist Card -->
+    <section id="wishlist-section" class="hidden" aria-labelledby="heading-your-wishlist">
+      <div class="section-header">
+        <h2 id="heading-your-wishlist" class="section-title">YOUR WISHLIST</h2>
+        <span class="section-helper-static">Shared with your Santa</span>
       </div>
 
-      <form id="wishlist-form" class="form-grid">
-        <div class="wishlist-rows">
+      <div class="card">
+        <form id="wishlist-form" class="form-grid">
           <div class="field">
-            <label for="wish-item-1">Item 01</label>
+            <label for="wish-item-1">Gift Idea 1</label>
             <input id="wish-item-1" type="text" placeholder="Pour-over coffee dripper" maxlength="140">
           </div>
+
           <div class="field">
-            <label for="wish-item-2">Item 02</label>
+            <label for="wish-item-2">Gift Idea 2</label>
             <input id="wish-item-2" type="text" placeholder="Merino wool socks" maxlength="140">
           </div>
+
           <div class="field">
-            <label for="wish-item-3">Item 03</label>
+            <label for="wish-item-3">Gift Idea 3</label>
             <input id="wish-item-3" type="text" placeholder="Hardcover sci-fi novel" maxlength="140">
           </div>
-        </div>
 
-        <div class="field">
-          <label for="wish-notes">Notes / Allergies / Dislikes</label>
-          <textarea
-            id="wish-notes"
-            placeholder="No peanuts, unscented items preferred, size M"
-            maxlength="400"
-          ></textarea>
-        </div>
+          <div class="field">
+            <label for="wish-notes">Notes / Allergies / Dislikes</label>
+            <textarea
+              id="wish-notes"
+              placeholder="No peanuts, unscented items preferred, size M"
+              maxlength="400"
+            ></textarea>
+          </div>
 
-        <div>
-          <button id="save-wishlist-btn" type="submit" class="btn-primary">Submit field report</button>
-        </div>
-      </form>
+          <button id="save-wishlist-btn" type="submit" class="btn-primary">Save Wishlist</button>
+        </form>
+      </div>
     </section>
   </main>
 

@@ -7,20 +7,20 @@
   const token = (params.get('token') || '').trim();
 
   const els = {
+    participantBannerGreeting: document.getElementById('participant-banner-greeting'),
     errorBanner: document.getElementById('error-banner'),
     statusBanner: document.getElementById('status-banner'),
     loadingCard: document.getElementById('loading-card'),
-    revealSection: document.getElementById('reveal-section'),
-    wishlistSection: document.getElementById('wishlist-section'),
-    briefingStamp: document.getElementById('briefing-stamp'),
-    caseNumber: document.getElementById('case-number'),
-    greetingHeading: document.getElementById('greeting-heading'),
+    preRevealView: document.getElementById('pre-reveal-view'),
     groupName: document.getElementById('group-name'),
-    briefingTimestamp: document.getElementById('briefing-timestamp'),
-    redactionOverlay: document.getElementById('redaction-overlay'),
-    recipientName: document.getElementById('recipient-name'),
     groupBudget: document.getElementById('group-budget'),
+    revealMatchBtn: document.getElementById('reveal-match-btn'),
+    revealedView: document.getElementById('revealed-view'),
+    recipientName: document.getElementById('recipient-name'),
+    revealedGroupName: document.getElementById('revealed-group-name'),
+    revealedBudget: document.getElementById('revealed-budget'),
     recipientWishlistContainer: document.getElementById('recipient-wishlist-container'),
+    wishlistSection: document.getElementById('wishlist-section'),
     wishlistForm: document.getElementById('wishlist-form'),
     wishItem1: document.getElementById('wish-item-1'),
     wishItem2: document.getElementById('wish-item-2'),
@@ -30,8 +30,6 @@
   };
 
   let assignmentData = null;
-  let declassified = false;
-  let holdTimer = null;
 
   function showError(message) {
     els.statusBanner.classList.add('hidden');
@@ -46,16 +44,10 @@
   }
 
   function formatBudget(value) {
-    if (value === null || value === undefined) return 'OPEN';
+    if (value === null || value === undefined) return 'Open';
     const num = Number(value);
-    if (!Number.isFinite(num)) return 'OPEN';
+    if (!Number.isFinite(num)) return 'Open';
     return `$${num.toFixed(2).replace(/\.00$/, '')}`;
-  }
-
-  function buildCaseNumber(groupId, rawToken) {
-    const g = String(groupId || 'GRP').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase() || 'GRP';
-    const t = String(rawToken || 'TOK').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'TOK';
-    return `CASE-${g}-${t}`;
   }
 
   function parseRecipientWishlist(wishlist) {
@@ -85,21 +77,30 @@
 
     if (items.length === 0 && !notes) {
       const p = document.createElement('p');
-      p.className = 'muted';
-      p.style.margin = '0';
-      p.textContent = 'No field report filed by target yet.';
+      p.className = 'empty-note';
+      p.textContent = 'No wishlist items added yet — check back soon!';
       els.recipientWishlistContainer.appendChild(p);
       return;
     }
 
     if (items.length > 0) {
       const ul = document.createElement('ul');
-      ul.className = 'wishlist-items';
-      for (const item of items) {
+      ul.className = 'recipient-wish-list';
+      items.forEach((item, index) => {
         const li = document.createElement('li');
-        li.textContent = item;
+        li.className = 'recipient-wish-item';
+
+        const badge = document.createElement('span');
+        badge.className = 'wish-index-tile';
+        badge.textContent = String(index + 1);
+
+        const text = document.createElement('span');
+        text.textContent = item;
+
+        li.appendChild(badge);
+        li.appendChild(text);
         ul.appendChild(li);
-      }
+      });
       els.recipientWishlistContainer.appendChild(ul);
     }
 
@@ -143,69 +144,45 @@
     return data;
   }
 
-  function declassify() {
-    if (declassified || !assignmentData) return;
-    declassified = true;
-    if (holdTimer) {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-    }
-    els.redactionOverlay.classList.remove('is-holding');
-    els.redactionOverlay.classList.add('is-declassified');
-    els.redactionOverlay.setAttribute('aria-expanded', 'true');
+  function revealMatch() {
+    if (!assignmentData) return;
+    els.preRevealView.classList.add('hidden');
+    els.revealedView.classList.remove('hidden');
   }
 
   async function loadAssignment() {
     if (!token) {
       els.loadingCard.classList.add('hidden');
-      els.briefingStamp.textContent = 'DENIED';
-      els.briefingStamp.className = 'stamp stamp-crimson';
-      showError('Missing private token in URL. Open the exact briefing link issued by dispatch.');
+      els.participantBannerGreeting.textContent = 'Missing invite token';
+      showError('Missing private token in URL. Open the exact link sent by your organizer.');
       return;
     }
 
     try {
       assignmentData = await apiRequest(`/assignments/${encodeURIComponent(token)}`);
       els.loadingCard.classList.add('hidden');
-      els.revealSection.classList.remove('hidden');
+      els.preRevealView.classList.remove('hidden');
       els.wishlistSection.classList.remove('hidden');
 
-      els.caseNumber.textContent = buildCaseNumber(assignmentData.groupId, token);
-      els.greetingHeading.textContent = assignmentData.participant;
-      els.groupName.textContent = assignmentData.groupName || assignmentData.groupId;
-      els.briefingTimestamp.textContent = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-      els.groupBudget.textContent = formatBudget(assignmentData.budget);
+      const groupLabel = assignmentData.groupName || assignmentData.groupId;
+      const budgetLabel = formatBudget(assignmentData.budget);
+
+      els.participantBannerGreeting.textContent = `Hi ${assignmentData.participant}, your match is ready`;
+      els.groupName.textContent = groupLabel;
+      els.groupBudget.textContent = budgetLabel;
 
       els.recipientName.textContent = assignmentData.recipient;
+      els.revealedGroupName.textContent = groupLabel;
+      els.revealedBudget.textContent = budgetLabel;
       renderWishlist(assignmentData.recipientWishlist);
     } catch (err) {
       els.loadingCard.classList.add('hidden');
-      els.briefingStamp.textContent = 'REVOKED';
-      els.briefingStamp.className = 'stamp stamp-crimson';
-      showError(err.message || 'Could not retrieve briefing slip.');
+      els.participantBannerGreeting.textContent = 'Link unavailable';
+      showError(err.message || 'Could not load your Secret Santa match.');
     }
   }
 
-  els.redactionOverlay.addEventListener('pointerdown', () => {
-    if (declassified || !assignmentData) return;
-    els.redactionOverlay.classList.add('is-holding');
-    holdTimer = setTimeout(declassify, 280);
-  });
-
-  els.redactionOverlay.addEventListener('pointerup', () => {
-    els.redactionOverlay.classList.remove('is-holding');
-    declassify();
-  });
-
-  els.redactionOverlay.addEventListener('pointerleave', () => {
-    if (holdTimer) {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-    }
-    els.redactionOverlay.classList.remove('is-holding');
-  });
-
-  els.redactionOverlay.addEventListener('click', declassify);
+  els.revealMatchBtn.addEventListener('click', revealMatch);
 
   els.wishlistForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -219,7 +196,7 @@
     const notesValue = els.wishNotes.value.trim();
 
     if (itemValues.length === 0 && !notesValue) {
-      showError('Enter at least one wishlist item or note before submitting.');
+      showError('Enter at least one wishlist item or note before saving.');
       return;
     }
 
@@ -229,7 +206,7 @@
     }
 
     els.saveWishlistBtn.disabled = true;
-    els.saveWishlistBtn.textContent = 'Transmitting...';
+    els.saveWishlistBtn.textContent = 'Saving...';
 
     try {
       await apiRequest(`/groups/${encodeURIComponent(assignmentData.groupId)}/wishlist`, {
@@ -239,12 +216,12 @@
           wishlist: entries
         }
       });
-      showStatus('Field report saved. Your assigned Santa can now view your wishlist.');
+      showStatus('Wishlist saved! Your Secret Santa can now see your gift ideas.');
     } catch (err) {
-      showError(err.message || 'Failed to submit field report.');
+      showError(err.message || 'Failed to save wishlist.');
     } finally {
       els.saveWishlistBtn.disabled = false;
-      els.saveWishlistBtn.textContent = 'Submit field report';
+      els.saveWishlistBtn.textContent = 'Save Wishlist';
     }
   });
 

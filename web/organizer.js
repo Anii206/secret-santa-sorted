@@ -5,7 +5,7 @@
   const apiBaseUrl = String(window.SECRET_SANTA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
 
   const SAMPLE_GROUP = {
-    name: 'Operation Winter Studio',
+    name: 'Holiday Studio Exchange',
     budget: 30,
     participants: ['Aarav', 'Meera', 'Kabir', 'Ananya', 'Rohan'],
     offLimits: [
@@ -15,28 +15,33 @@
   };
 
   const els = {
-    consoleStatusStamp: document.getElementById('console-status-stamp'),
-    ledgerParticipants: document.getElementById('ledger-participants'),
-    ledgerRestricted: document.getElementById('ledger-restricted'),
+    quickCardMeta: document.getElementById('quick-card-meta'),
+    loadSampleBtn: document.getElementById('load-sample-btn'),
+    quickAddRuleBtn: document.getElementById('quick-add-rule-btn'),
+    quickRunDrawBtn: document.getElementById('quick-run-draw-btn'),
     errorBanner: document.getElementById('error-banner'),
     statusBanner: document.getElementById('status-banner'),
+    groupHelperBtn: document.getElementById('group-helper-btn'),
     createSection: document.getElementById('create-section'),
     createForm: document.getElementById('create-group-form'),
-    loadSampleBtn: document.getElementById('load-sample-btn'),
     groupNameInput: document.getElementById('group-name'),
     groupBudgetInput: document.getElementById('group-budget'),
     createBtn: document.getElementById('create-group-btn'),
-    groupSection: document.getElementById('group-section'),
-    resetBtn: document.getElementById('reset-group-btn'),
+    groupSummaryCard: document.getElementById('group-summary-card'),
     activeTitle: document.getElementById('active-group-title'),
     activeBudget: document.getElementById('active-group-budget'),
     activeStatus: document.getElementById('active-group-status'),
     activeCount: document.getElementById('active-group-count'),
+    resetBtn: document.getElementById('reset-group-btn'),
+    groupSection: document.getElementById('group-section'),
     setupPanel: document.getElementById('setup-panel'),
+    focusParticipantBtn: document.getElementById('focus-participant-btn'),
     addParticipantForm: document.getElementById('add-participant-form'),
     participantInput: document.getElementById('participant-input'),
     addParticipantBtn: document.getElementById('add-participant-btn'),
     participantsList: document.getElementById('participants-list'),
+    offLimitsSection: document.getElementById('offlimits-section'),
+    offLimitsHelper: document.getElementById('offlimits-helper'),
     addOffLimitsForm: document.getElementById('add-offlimits-form'),
     offLimitsA: document.getElementById('offlimits-a'),
     offLimitsB: document.getElementById('offlimits-b'),
@@ -57,15 +62,22 @@
   let busy = false;
   let pendingDropoutParticipant = null;
 
-  function createSvgIcon(pathD) {
+  function createSvgIcon(pathD, className = 'icon icon-sm') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'icon');
+    svg.setAttribute('class', className);
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', pathD);
     svg.appendChild(path);
     return svg;
+  }
+
+  function getInitials(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
   }
 
   function loadState() {
@@ -151,6 +163,8 @@
     busy = isBusy;
     els.createBtn.disabled = isBusy;
     els.loadSampleBtn.disabled = isBusy;
+    els.quickAddRuleBtn.disabled = isBusy;
+    els.quickRunDrawBtn.disabled = isBusy;
     els.addParticipantBtn.disabled = isBusy;
     els.addOffLimitsBtn.disabled = isBusy || !state || state.participants.length < 2;
     els.runDrawBtn.disabled = isBusy || !state || state.participants.length < 2;
@@ -158,9 +172,9 @@
     els.dropoutConfirmBtn.disabled = isBusy;
 
     if (activeBtn && busyLabel && idleLabel) {
-      const span = activeBtn.querySelector('span');
-      if (span) {
-        span.textContent = isBusy ? busyLabel : idleLabel;
+      const label = activeBtn.querySelector('.action-label') || activeBtn.querySelector('span');
+      if (label) {
+        label.textContent = isBusy ? busyLabel : idleLabel;
       } else {
         activeBtn.textContent = isBusy ? busyLabel : idleLabel;
       }
@@ -210,6 +224,19 @@
     }
   }
 
+  function getExclusionCountForPerson(person) {
+    if (!state || !Array.isArray(state.offLimits)) return 0;
+    let count = 0;
+    for (const pair of state.offLimits) {
+      if (Array.isArray(pair) && (pair[0] === person || pair[1] === person)) {
+        count += 1;
+      } else if (pair && (pair.from === person || pair.to === person)) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   async function removeExclusionPair(index) {
     if (!state || busy) return;
     clearMessages();
@@ -228,7 +255,7 @@
         participants: updated.participants,
         offLimits: updated.offLimits
       });
-      showStatus('Restricted pair removed from dossier.');
+      showStatus('Off-limits rule removed.');
       render();
     } catch (err) {
       showError(err.message);
@@ -240,9 +267,9 @@
 
   function openDropoutModal(participant) {
     pendingDropoutParticipant = participant;
-    els.dropoutModalTitle.textContent = `AGENT DROPPED — REROUTE (${participant})`;
+    els.dropoutModalTitle.textContent = `Drop ${participant}?`;
     els.dropoutModalDesc.textContent =
-      `Only affected participants will be reassigned where possible. No previous pairings will be exposed, and ${participant}'s briefing link will be revoked.`;
+      `Only affected matches will be reassigned where possible. No past pairings are revealed, and ${participant}'s link will stop working.`;
     els.dropoutModal.classList.remove('hidden');
     els.dropoutCancelBtn.focus();
   }
@@ -257,7 +284,7 @@
     const participant = pendingDropoutParticipant;
     clearMessages();
 
-    setBusy(true, els.dropoutConfirmBtn, 'Rerouting...', 'Confirm reroute');
+    setBusy(true, els.dropoutConfirmBtn, 'Updating...', 'Confirm');
     try {
       const result = await apiRequest(`/groups/${encodeURIComponent(state.groupId)}/dropout`, {
         method: 'POST',
@@ -278,223 +305,25 @@
 
       closeDropoutModal();
       showStatus(
-        `${result.removedParticipant} removed. Only affected pairings were rerouted; remaining links are highlighted as active and updated.`
+        `${result.removedParticipant} removed. Affected matches were safely reassigned.`
       );
       render();
     } catch (err) {
       closeDropoutModal();
       showError(err.message);
     } finally {
-      setBusy(false, els.dropoutConfirmBtn, 'Rerouting...', 'Confirm reroute');
+      setBusy(false, els.dropoutConfirmBtn, 'Updating...', 'Confirm');
       render();
     }
   }
 
-  function updateConsoleStamp() {
-    if (!state) {
-      els.consoleStatusStamp.textContent = 'CLEARANCE VERIFIED';
-      els.consoleStatusStamp.className = 'stamp stamp-olive';
-      return;
-    }
-
-    if (state.status === 'DRAWN' && (state.updatedLinksAfterRedraw || []).length > 0) {
-      els.consoleStatusStamp.textContent = 'REROUTED';
-      els.consoleStatusStamp.className = 'stamp stamp-crimson';
-      return;
-    }
-
-    if (state.status === 'DRAWN') {
-      els.consoleStatusStamp.textContent = 'DRAW LOCKED';
-      els.consoleStatusStamp.className = 'stamp stamp-crimson';
-      return;
-    }
-
-    els.consoleStatusStamp.textContent = 'CLEARANCE VERIFIED';
-    els.consoleStatusStamp.className = 'stamp stamp-olive';
-  }
-
-  function render() {
-    const participantCount = state ? state.participants.length : 0;
-    const restrictedCount = state ? state.offLimits.length : 0;
-    els.ledgerParticipants.textContent = String(participantCount);
-    els.ledgerRestricted.textContent = String(restrictedCount);
-    updateConsoleStamp();
-
-    if (!state) {
-      els.createSection.classList.remove('hidden');
-      els.groupSection.classList.add('hidden');
-      return;
-    }
-
-    els.createSection.classList.add('hidden');
-    els.groupSection.classList.remove('hidden');
-
-    els.activeTitle.textContent = state.name;
-    els.activeBudget.textContent = formatBudget(state.budget);
-    els.activeStatus.textContent = state.status === 'DRAWN' ? 'DRAW LOCKED' : 'OPEN';
-    els.activeCount.textContent = String(participantCount);
-
-    const isDrawn = state.status === 'DRAWN';
-    els.setupPanel.classList.toggle('hidden', isDrawn);
-    els.drawnPanel.classList.toggle('hidden', !isDrawn);
-
-    // Participants
-    els.participantsList.innerHTML = '';
-    for (const person of state.participants) {
-      const li = document.createElement('li');
-      li.className = 'pill';
-      li.textContent = person;
-      els.participantsList.appendChild(li);
-    }
-
-    // Off-limits selects & removable restricted pair chips
-    renderSelectOptions(els.offLimitsA, state.participants, 'Select Agent A');
-    renderSelectOptions(els.offLimitsB, state.participants, 'Select Agent B');
-
-    els.offLimitsList.innerHTML = '';
-    state.offLimits.forEach((pair, index) => {
-      const li = document.createElement('li');
-      li.className = 'pill pill-restricted';
-
-      const text = document.createElement('span');
-      text.textContent = Array.isArray(pair)
-        ? `RESTRICTED PAIRS: ${pair[0]} X ${pair[1]}`
-        : `RESTRICTED: ${pair.from} -> ${pair.to}`;
-      li.appendChild(text);
-
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'chip-remove';
-      removeBtn.dataset.action = 'remove-exclusion';
-      removeBtn.setAttribute('aria-label', `Remove ${text.textContent}`);
-      removeBtn.appendChild(createSvgIcon('M18 6L6 18M6 6l12 12'));
-      removeBtn.disabled = busy;
-      removeBtn.addEventListener('click', () => removeExclusionPair(index));
-
-      li.appendChild(removeBtn);
-      els.offLimitsList.appendChild(li);
-    });
-
-    els.addOffLimitsBtn.disabled = busy || participantCount < 2;
-    els.runDrawBtn.disabled = busy || participantCount < 2;
-
-    // Private links + copy + dropout
-    els.tokensList.innerHTML = '';
-    const updatedSet = new Set(state.updatedLinksAfterRedraw || []);
-
-    if (isDrawn && state.tokens) {
-      for (const participant of state.participants) {
-        const token = state.tokens[participant];
-        if (!token) continue;
-
-        const revealUrl = buildRevealUrl(token);
-        const isUpdated = updatedSet.has(participant);
-
-        const li = document.createElement('li');
-        li.className = isUpdated ? 'token-item is-updated' : 'token-item';
-
-        const top = document.createElement('div');
-        top.className = 'token-item-top';
-
-        const identity = document.createElement('div');
-        identity.className = 'token-identity';
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'token-name';
-        nameSpan.textContent = participant;
-        identity.appendChild(nameSpan);
-
-        if (isUpdated) {
-          const badge = document.createElement('span');
-          badge.className = 'stamp stamp-olive stamp-inline';
-          badge.textContent = 'REROUTED';
-          identity.appendChild(badge);
-        }
-
-        const actions = document.createElement('div');
-        actions.className = 'token-actions';
-
-        // Copy link button
-        const copyLinkBtn = document.createElement('button');
-        copyLinkBtn.type = 'button';
-        copyLinkBtn.className = 'btn-secondary btn-sm';
-        copyLinkBtn.appendChild(createSvgIcon('M9 9h11v11H9zM5 15H4V4h11v1'));
-        const copyLinkLabel = document.createElement('span');
-        copyLinkLabel.textContent = 'Copy link';
-        copyLinkBtn.appendChild(copyLinkLabel);
-        copyLinkBtn.addEventListener('click', async () => {
-          try {
-            const ok = await copyText(revealUrl);
-            if (ok) {
-              setCopyFeedback(copyLinkBtn, copyLinkLabel, 'Copy link');
-            } else {
-              showStatus(`Briefing link for ${participant}: ${revealUrl}`);
-            }
-          } catch {
-            showStatus(`Briefing link for ${participant}: ${revealUrl}`);
-          }
-        });
-
-        // Copy invite message button
-        const copyInviteBtn = document.createElement('button');
-        copyInviteBtn.type = 'button';
-        copyInviteBtn.className = 'btn-secondary btn-sm';
-        copyInviteBtn.appendChild(createSvgIcon('M4 4h16v16H4zM4 6l8 6 8-6'));
-        const copyInviteLabel = document.createElement('span');
-        copyInviteLabel.textContent = 'Copy invite message';
-        copyInviteBtn.appendChild(copyInviteLabel);
-        copyInviteBtn.addEventListener('click', async () => {
-          const inviteText = `CONFIDENTIAL BRIEFING (${state.name}, cap ${formatBudget(state.budget)}): ${participant}, open your single-use link to declassify your target and file your field report: ${revealUrl}`;
-          try {
-            const ok = await copyText(inviteText);
-            if (ok) {
-              setCopyFeedback(copyInviteBtn, copyInviteLabel, 'Copy invite message');
-            } else {
-              showStatus(inviteText);
-            }
-          } catch {
-            showStatus(inviteText);
-          }
-        });
-
-        // Dropout button
-        const dropoutBtn = document.createElement('button');
-        dropoutBtn.type = 'button';
-        dropoutBtn.className = 'btn-crimson btn-sm';
-        dropoutBtn.dataset.action = 'dropout';
-        dropoutBtn.appendChild(createSvgIcon('M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8.5 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 11h-6'));
-        const dropoutLabel = document.createElement('span');
-        dropoutLabel.textContent = 'Dropout';
-        dropoutBtn.appendChild(dropoutLabel);
-        dropoutBtn.disabled = busy;
-        dropoutBtn.addEventListener('click', () => openDropoutModal(participant));
-
-        actions.appendChild(copyLinkBtn);
-        actions.appendChild(copyInviteBtn);
-        actions.appendChild(dropoutBtn);
-        top.appendChild(identity);
-        top.appendChild(actions);
-
-        const link = document.createElement('a');
-        link.className = 'token-link';
-        link.href = revealUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = revealUrl;
-
-        li.appendChild(top);
-        li.appendChild(link);
-        els.tokensList.appendChild(li);
-      }
-    }
-  }
-
-  els.loadSampleBtn.addEventListener('click', async () => {
+  async function loadSampleGroup() {
+    if (busy) return;
     clearMessages();
     els.groupNameInput.value = SAMPLE_GROUP.name;
     els.groupBudgetInput.value = String(SAMPLE_GROUP.budget);
 
-    setBusy(true, els.loadSampleBtn, 'Loading...', 'Load sample group');
+    setBusy(true, els.loadSampleBtn, 'Loading...', 'Load Sample');
     try {
       const created = await apiRequest('/groups', {
         method: 'POST',
@@ -522,14 +351,320 @@
         updatedLinksAfterRedraw: []
       });
 
-      showStatus('Sample dossier loaded: 5 agents, 2 restricted pairs.');
+      showStatus('Sample group loaded with 5 participants and 2 off-limits pairs.');
       render();
     } catch (err) {
       showError(err.message);
     } finally {
-      setBusy(false, els.loadSampleBtn, 'Loading...', 'Load sample group');
+      setBusy(false, els.loadSampleBtn, 'Loading...', 'Load Sample');
       render();
     }
+  }
+
+  async function runDraw() {
+    if (!state || busy) return;
+    clearMessages();
+
+    setBusy(true, els.runDrawBtn, 'Drawing...', 'Run Draw');
+    try {
+      const result = await apiRequest(`/groups/${encodeURIComponent(state.groupId)}/draw`, {
+        method: 'POST',
+        headers: { 'x-organizer-token': state.organizerToken }
+      });
+
+      saveState({
+        ...state,
+        status: result.status,
+        tokens: result.tokens,
+        updatedLinksAfterRedraw: []
+      });
+      showStatus('Draw complete! Share each private link only with that person.');
+      render();
+    } catch (err) {
+      showError(err.message, els.drawInlineError);
+      els.drawInlineError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } finally {
+      setBusy(false, els.runDrawBtn, 'Drawing...', 'Run Draw');
+      render();
+    }
+  }
+
+  function render() {
+    const participantCount = state ? state.participants.length : 0;
+    const ruleCount = state ? state.offLimits.length : 0;
+
+    if (!state) {
+      els.quickCardMeta.textContent = 'No group yet';
+      els.groupHelperBtn.textContent = 'Use sample';
+      els.createSection.classList.remove('hidden');
+      els.groupSummaryCard.classList.add('hidden');
+      els.groupSection.classList.add('hidden');
+      return;
+    }
+
+    const isDrawn = state.status === 'DRAWN';
+    els.quickCardMeta.textContent = isDrawn
+      ? `${participantCount} links ready`
+      : `${participantCount} added`;
+    els.groupHelperBtn.textContent = 'New group';
+
+    els.createSection.classList.add('hidden');
+    els.groupSummaryCard.classList.remove('hidden');
+    els.groupSection.classList.remove('hidden');
+
+    els.activeTitle.textContent = state.name;
+    els.activeBudget.textContent = formatBudget(state.budget);
+    els.activeCount.textContent = String(participantCount);
+    els.activeStatus.textContent = isDrawn ? 'DRAWN' : 'OPEN';
+    els.activeStatus.className = isDrawn ? 'meta-badge meta-badge-sage' : 'meta-badge meta-badge-coral';
+
+    els.setupPanel.classList.toggle('hidden', isDrawn);
+    els.drawnPanel.classList.toggle('hidden', !isDrawn);
+    els.offLimitsHelper.textContent = `${ruleCount} ${ruleCount === 1 ? 'rule' : 'rules'}`;
+
+    // Participants list rows (rounded white square initial badge + name & subtitle)
+    els.participantsList.innerHTML = '';
+    if (participantCount === 0) {
+      const emptyLi = document.createElement('li');
+      emptyLi.className = 'empty-note';
+      emptyLi.textContent = 'Add at least 2 participants above to run a draw.';
+      els.participantsList.appendChild(emptyLi);
+    } else {
+      for (const person of state.participants) {
+        const li = document.createElement('li');
+        li.className = 'app-row';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar-tile';
+        avatar.textContent = getInitials(person);
+
+        const main = document.createElement('div');
+        main.className = 'row-main';
+
+        const title = document.createElement('div');
+        title.className = 'row-title';
+        title.textContent = person;
+
+        const sub = document.createElement('div');
+        sub.className = 'row-sub';
+        const rulesForPerson = getExclusionCountForPerson(person);
+        sub.textContent = rulesForPerson > 0
+          ? `${rulesForPerson} off-limits ${rulesForPerson === 1 ? 'rule' : 'rules'}`
+          : 'Ready for draw';
+
+        main.appendChild(title);
+        main.appendChild(sub);
+        li.appendChild(avatar);
+        li.appendChild(main);
+        els.participantsList.appendChild(li);
+      }
+    }
+
+    // Off-limits selects & removable chips
+    renderSelectOptions(els.offLimitsA, state.participants, 'Select person A');
+    renderSelectOptions(els.offLimitsB, state.participants, 'Select person B');
+
+    els.offLimitsList.innerHTML = '';
+    state.offLimits.forEach((pair, index) => {
+      const li = document.createElement('li');
+      li.className = 'exclusion-chip';
+
+      const text = document.createElement('span');
+      text.textContent = Array.isArray(pair)
+        ? `${pair[0]} × ${pair[1]}`
+        : `${pair.from} → ${pair.to}`;
+      li.appendChild(text);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'chip-remove';
+      removeBtn.dataset.action = 'remove-exclusion';
+      removeBtn.setAttribute('aria-label', `Remove ${text.textContent}`);
+      removeBtn.appendChild(createSvgIcon('M18 6L6 18M6 6l12 12'));
+      removeBtn.disabled = busy;
+      removeBtn.addEventListener('click', () => removeExclusionPair(index));
+
+      li.appendChild(removeBtn);
+      els.offLimitsList.appendChild(li);
+    });
+
+    els.addOffLimitsBtn.disabled = busy || participantCount < 2;
+    els.runDrawBtn.disabled = busy || participantCount < 2;
+
+    // Private links list rows
+    els.tokensList.innerHTML = '';
+    const updatedSet = new Set(state.updatedLinksAfterRedraw || []);
+
+    if (isDrawn && state.tokens) {
+      for (const participant of state.participants) {
+        const token = state.tokens[participant];
+        if (!token) continue;
+
+        const revealUrl = buildRevealUrl(token);
+        const isUpdated = updatedSet.has(participant);
+
+        const li = document.createElement('li');
+        li.className = isUpdated ? 'app-row link-row is-updated' : 'app-row link-row';
+
+        const top = document.createElement('div');
+        top.className = 'app-row-top';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar-tile avatar-tile-charcoal';
+        avatar.textContent = getInitials(participant);
+
+        const main = document.createElement('div');
+        main.className = 'row-main';
+
+        const titleLine = document.createElement('div');
+        titleLine.className = 'row-title-line';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'row-title';
+        nameSpan.textContent = participant;
+        titleLine.appendChild(nameSpan);
+
+        if (isUpdated) {
+          const badge = document.createElement('span');
+          badge.className = 'meta-badge meta-badge-coral';
+          badge.textContent = 'Updated';
+          titleLine.appendChild(badge);
+        }
+
+        const link = document.createElement('a');
+        link.className = 'row-link-url';
+        link.href = revealUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = revealUrl;
+
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+
+        // Copy link button
+        const copyLinkBtn = document.createElement('button');
+        copyLinkBtn.type = 'button';
+        copyLinkBtn.className = 'btn-secondary btn-sm';
+        copyLinkBtn.appendChild(createSvgIcon('M9 9h11v11H9zM5 15H4V4h11v1'));
+        const copyLinkLabel = document.createElement('span');
+        copyLinkLabel.textContent = 'Copy link';
+        copyLinkBtn.appendChild(copyLinkLabel);
+        copyLinkBtn.addEventListener('click', async () => {
+          try {
+            const ok = await copyText(revealUrl);
+            if (ok) {
+              setCopyFeedback(copyLinkBtn, copyLinkLabel, 'Copy link');
+            } else {
+              showStatus(`Link for ${participant}: ${revealUrl}`);
+            }
+          } catch {
+            showStatus(`Link for ${participant}: ${revealUrl}`);
+          }
+        });
+
+        // Copy invite button
+        const copyInviteBtn = document.createElement('button');
+        copyInviteBtn.type = 'button';
+        copyInviteBtn.className = 'btn-secondary btn-sm';
+        copyInviteBtn.appendChild(createSvgIcon('M4 4h16v16H4zM4 6l8 6 8-6'));
+        const copyInviteLabel = document.createElement('span');
+        copyInviteLabel.textContent = 'Copy invite';
+        copyInviteBtn.appendChild(copyInviteLabel);
+        copyInviteBtn.addEventListener('click', async () => {
+          const inviteText = `Secret Santa (${state.name}, budget ${formatBudget(state.budget)}): Hi ${participant}, open your private link to reveal your match and add your wishlist: ${revealUrl}`;
+          try {
+            const ok = await copyText(inviteText);
+            if (ok) {
+              setCopyFeedback(copyInviteBtn, copyInviteLabel, 'Copy invite');
+            } else {
+              showStatus(inviteText);
+            }
+          } catch {
+            showStatus(inviteText);
+          }
+        });
+
+        // Dropout button
+        const dropoutBtn = document.createElement('button');
+        dropoutBtn.type = 'button';
+        dropoutBtn.className = 'btn-secondary btn-sm btn-danger-soft';
+        dropoutBtn.dataset.action = 'dropout';
+        dropoutBtn.appendChild(createSvgIcon('M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8.5 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 11h-6'));
+        const dropoutLabel = document.createElement('span');
+        dropoutLabel.textContent = 'Dropout';
+        dropoutBtn.appendChild(dropoutLabel);
+        dropoutBtn.disabled = busy;
+        dropoutBtn.addEventListener('click', () => openDropoutModal(participant));
+
+        actions.appendChild(copyLinkBtn);
+        actions.appendChild(copyInviteBtn);
+        actions.appendChild(dropoutBtn);
+
+        main.appendChild(titleLine);
+        main.appendChild(link);
+        main.appendChild(actions);
+        top.appendChild(avatar);
+        top.appendChild(main);
+        li.appendChild(top);
+        els.tokensList.appendChild(li);
+      }
+    }
+  }
+
+  els.loadSampleBtn.addEventListener('click', loadSampleGroup);
+
+  els.groupHelperBtn.addEventListener('click', () => {
+    if (!state) {
+      loadSampleGroup();
+      return;
+    }
+    clearMessages();
+    closeDropoutModal();
+    saveState(null);
+    render();
+  });
+
+  els.quickAddRuleBtn.addEventListener('click', () => {
+    clearMessages();
+    if (!state) {
+      els.createSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      els.groupNameInput.focus();
+      showStatus('Create a group or tap Load Sample first to add off-limits rules.');
+      return;
+    }
+    if (state.status === 'DRAWN') {
+      els.drawnPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showStatus('Draw is already complete. Start a new group to edit rules.');
+      return;
+    }
+    els.offLimitsSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    els.offLimitsA.focus();
+  });
+
+  els.quickRunDrawBtn.addEventListener('click', () => {
+    clearMessages();
+    if (!state) {
+      els.createSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      els.groupNameInput.focus();
+      showStatus('Create a group or tap Load Sample before running the draw.');
+      return;
+    }
+    if (state.status === 'DRAWN') {
+      els.drawnPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (state.participants.length < 2) {
+      els.participantInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      els.participantInput.focus();
+      showError('Add at least 2 participants before running the draw.');
+      return;
+    }
+    els.runDrawBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    runDraw();
+  });
+
+  els.focusParticipantBtn.addEventListener('click', () => {
+    els.participantInput.focus();
   });
 
   els.createForm.addEventListener('submit', async (event) => {
@@ -540,15 +675,15 @@
     const budget = Number(els.groupBudgetInput.value);
 
     if (!name) {
-      showError('Enter an operation/group name.');
+      showError('Enter a group name.');
       return;
     }
     if (!Number.isFinite(budget) || budget < 0) {
-      showError('Enter a valid non-negative budget cap.');
+      showError('Enter a valid non-negative gift budget.');
       return;
     }
 
-    setBusy(true, els.createBtn, 'Initializing...', 'Create dossier');
+    setBusy(true, els.createBtn, 'Creating...', 'Create Group');
     try {
       const created = await apiRequest('/groups', {
         method: 'POST',
@@ -568,12 +703,12 @@
       });
 
       els.createForm.reset();
-      showStatus(`Dossier "${created.name}" initialized. Add participants and restricted pairs.`);
+      showStatus(`"${created.name}" created. Now add participants.`);
       render();
     } catch (err) {
       showError(err.message);
     } finally {
-      setBusy(false, els.createBtn, 'Initializing...', 'Create dossier');
+      setBusy(false, els.createBtn, 'Creating...', 'Create Group');
     }
   });
 
@@ -606,7 +741,7 @@
         offLimits: updated.offLimits
       });
       els.participantInput.value = '';
-      showStatus(`Added to roster: ${names.join(', ')}.`);
+      showStatus(`Added ${names.join(', ')}.`);
       render();
     } catch (err) {
       showError(err.message);
@@ -625,11 +760,11 @@
     const b = els.offLimitsB.value;
 
     if (!a || !b) {
-      showError('Select two participants for a restricted pair.');
+      showError('Select two people for an off-limits pair.');
       return;
     }
     if (a === b) {
-      showError('Choose two different participants.');
+      showError('Choose two different people.');
       return;
     }
 
@@ -637,11 +772,11 @@
       (pair) => Array.isArray(pair) && ((pair[0] === a && pair[1] === b) || (pair[0] === b && pair[1] === a))
     );
     if (alreadyExists) {
-      showError(`${a} X ${b} is already restricted.`);
+      showError(`${a} and ${b} are already off-limits.`);
       return;
     }
 
-    setBusy(true, els.addOffLimitsBtn, 'Recording...', 'Add restricted pair');
+    setBusy(true, els.addOffLimitsBtn, 'Saving...', 'Add Off-Limits Pair');
     try {
       const updated = await apiRequest(`/groups/${encodeURIComponent(state.groupId)}/participants`, {
         method: 'POST',
@@ -654,42 +789,17 @@
         participants: updated.participants,
         offLimits: updated.offLimits
       });
-      showStatus(`Recorded restriction: ${a} X ${b}.`);
+      showStatus(`Added off-limits rule: ${a} × ${b}.`);
       render();
     } catch (err) {
       showError(err.message);
     } finally {
-      setBusy(false, els.addOffLimitsBtn, 'Recording...', 'Add restricted pair');
+      setBusy(false, els.addOffLimitsBtn, 'Saving...', 'Add Off-Limits Pair');
       render();
     }
   });
 
-  els.runDrawBtn.addEventListener('click', async () => {
-    if (!state) return;
-    clearMessages();
-
-    setBusy(true, els.runDrawBtn, 'EXECUTING...', 'EXECUTE DRAW');
-    try {
-      const result = await apiRequest(`/groups/${encodeURIComponent(state.groupId)}/draw`, {
-        method: 'POST',
-        headers: { 'x-organizer-token': state.organizerToken }
-      });
-
-      saveState({
-        ...state,
-        status: result.status,
-        tokens: result.tokens,
-        updatedLinksAfterRedraw: []
-      });
-      showStatus('Draw locked. Distribute each sealed link only to its named recipient.');
-      render();
-    } catch (err) {
-      showError(err.message, els.drawInlineError);
-    } finally {
-      setBusy(false, els.runDrawBtn, 'EXECUTING...', 'EXECUTE DRAW');
-      render();
-    }
-  });
+  els.runDrawBtn.addEventListener('click', runDraw);
 
   els.dropoutCancelBtn.addEventListener('click', closeDropoutModal);
   els.dropoutConfirmBtn.addEventListener('click', confirmDropout);
