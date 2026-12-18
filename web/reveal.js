@@ -26,6 +26,7 @@
     revealedBudget: document.getElementById('revealed-budget'),
     recipientWishlistContainer: document.getElementById('recipient-wishlist-container'),
     wishlistSection: document.getElementById('wishlist-section'),
+    wishlistSuggestions: document.getElementById('wishlist-suggestions'),
     wishlistForm: document.getElementById('wishlist-form'),
     wishItem1: document.getElementById('wish-item-1'),
     wishItem2: document.getElementById('wish-item-2'),
@@ -151,15 +152,62 @@
     return { items, notes: notesList.join(' ') };
   }
 
-  function renderWishlist(wishlist) {
+  function getBudgetGiftIdeas(budget) {
+    const num = Number(budget);
+    if (Number.isFinite(num) && num <= 20) {
+      return [
+        'Artisan hot chocolate or specialty coffee bag',
+        'Cozy patterned crew socks',
+        'Pocket notebook & smooth gel pen'
+      ];
+    }
+    if (Number.isFinite(num) && num > 50) {
+      return [
+        'Insulated travel tumbler or pour-over coffee set',
+        'Soft merino scarf or knit throw blanket',
+        'Gourmet tasting box or party board game'
+      ];
+    }
+    return [
+      'Ceramic mug with specialty coffee or tea',
+      'Scented soy candle in a glass jar',
+      'Bestselling paperback & gourmet snacks'
+    ];
+  }
+
+  function renderWishlist(wishlist, budget) {
     els.recipientWishlistContainer.innerHTML = '';
     const { items, notes } = parseRecipientWishlist(wishlist);
 
     if (items.length === 0 && !notes) {
-      const p = document.createElement('p');
-      p.className = 'empty-note';
-      p.textContent = 'No wishlist items added yet — check back soon!';
-      els.recipientWishlistContainer.appendChild(p);
+      const box = document.createElement('div');
+      box.className = 'budget-ideas-box';
+
+      const heading = document.createElement('div');
+      heading.className = 'budget-ideas-title';
+      heading.textContent = 'No wishlist yet — ideas within your budget';
+      box.appendChild(heading);
+
+      const ul = document.createElement('ul');
+      ul.className = 'recipient-wish-list';
+      getBudgetGiftIdeas(budget).forEach((idea, index) => {
+        const li = document.createElement('li');
+        li.className = 'recipient-wish-item budget-idea-item stagger-item';
+        li.style.setProperty('--stagger-index', String(index));
+
+        const badge = document.createElement('span');
+        badge.className = 'wish-index-tile';
+        badge.textContent = String(index + 1);
+
+        const text = document.createElement('span');
+        text.textContent = idea;
+
+        li.appendChild(badge);
+        li.appendChild(text);
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      els.recipientWishlistContainer.appendChild(box);
       return;
     }
 
@@ -310,12 +358,60 @@
       els.recipientName.textContent = assignmentData.recipient;
       els.revealedGroupName.textContent = groupLabel;
       els.revealedBudget.textContent = budgetLabel;
-      renderWishlist(assignmentData.recipientWishlist);
+      renderWishlist(assignmentData.recipientWishlist, assignmentData.budget);
     } catch (err) {
       els.loadingCard.classList.add('hidden');
       els.participantBannerGreeting.textContent = 'Link unavailable';
       showError(err.message || 'Could not load your Secret Santa match.');
     }
+  }
+
+  function syncSuggestionChips() {
+    if (!els.wishlistSuggestions) return;
+    const currentValues = new Set(
+      [els.wishItem1.value, els.wishItem2.value, els.wishItem3.value]
+        .map((v) => v.trim().toLowerCase())
+        .filter(Boolean)
+    );
+    for (const chip of els.wishlistSuggestions.querySelectorAll('.suggestion-chip')) {
+      const idea = String(chip.dataset.idea || '').trim().toLowerCase();
+      chip.classList.toggle('is-selected', currentValues.has(idea));
+    }
+  }
+
+  function initWishlistSuggestions() {
+    if (!els.wishlistSuggestions) return;
+    const inputs = [els.wishItem1, els.wishItem2, els.wishItem3];
+
+    for (const input of inputs) {
+      input.addEventListener('input', syncSuggestionChips);
+    }
+
+    els.wishlistSuggestions.addEventListener('click', (event) => {
+      const chip = event.target.closest('.suggestion-chip');
+      if (!chip) return;
+      const idea = String(chip.dataset.idea || '').trim();
+      if (!idea) return;
+
+      const existingInput = inputs.find((inp) => inp.value.trim().toLowerCase() === idea.toLowerCase());
+      if (existingInput) {
+        existingInput.focus();
+        return;
+      }
+
+      const emptyInput = inputs.find((inp) => inp.value.trim() === '');
+      if (!emptyInput) {
+        els.wishItem3.focus();
+        return;
+      }
+
+      emptyInput.value = idea;
+      emptyInput.classList.remove('input-flash');
+      void emptyInput.offsetWidth;
+      emptyInput.classList.add('input-flash');
+      emptyInput.focus();
+      syncSuggestionChips();
+    });
   }
 
   els.revealMatchBtn.addEventListener('click', revealMatch);
@@ -382,5 +478,6 @@
   });
 
   initHeaderSnowfall();
+  initWishlistSuggestions();
   loadAssignment();
 })();

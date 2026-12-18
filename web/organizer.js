@@ -2,6 +2,7 @@
 
 (function () {
   const STORAGE_KEY = 'secretSantaOrganizerState';
+  const SENT_STORAGE_PREFIX = 'secretSantaSentInvites:';
   const SNOW_STORAGE_KEY = 'secretSantaSnowEnabled';
   const apiBaseUrl = String(window.SECRET_SANTA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
 
@@ -54,12 +55,18 @@
     drawInlineError: document.getElementById('draw-inline-error'),
     runDrawBtn: document.getElementById('run-draw-btn'),
     drawnPanel: document.getElementById('drawn-panel'),
+    invitesSentCounter: document.getElementById('invites-sent-counter'),
     tokensList: document.getElementById('tokens-list'),
     dropoutModal: document.getElementById('dropout-modal'),
     dropoutModalTitle: document.getElementById('dropout-modal-title'),
     dropoutModalDesc: document.getElementById('dropout-modal-desc'),
     dropoutCancelBtn: document.getElementById('dropout-cancel-btn'),
-    dropoutConfirmBtn: document.getElementById('dropout-confirm-btn')
+    dropoutConfirmBtn: document.getElementById('dropout-confirm-btn'),
+    qrModal: document.getElementById('qr-modal'),
+    qrModalTitle: document.getElementById('qr-modal-title'),
+    qrCodeContainer: document.getElementById('qr-code-container'),
+    qrModalWarning: document.getElementById('qr-modal-warning'),
+    qrCloseBtn: document.getElementById('qr-close-btn')
   };
 
   let state = loadState();
@@ -126,6 +133,74 @@
         // Ignore storage restrictions.
       }
     });
+  }
+
+  function loadSentMap(groupId) {
+    if (!groupId) return {};
+    try {
+      const raw = window.localStorage.getItem(`${SENT_STORAGE_PREFIX}${groupId}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveSentMap(groupId, map) {
+    if (!groupId) return;
+    try {
+      window.localStorage.setItem(`${SENT_STORAGE_PREFIX}${groupId}`, JSON.stringify(map || {}));
+    } catch {
+      // Ignore storage restrictions.
+    }
+  }
+
+  function clearSentForParticipants(groupId, participants) {
+    if (!groupId) return;
+    const map = loadSentMap(groupId);
+    for (const p of participants) {
+      delete map[p];
+    }
+    saveSentMap(groupId, map);
+  }
+
+  function updateSentCounter() {
+    if (!els.invitesSentCounter) return;
+    if (!state || !state.tokens) {
+      els.invitesSentCounter.textContent = '0 / 0 invites sent';
+      return;
+    }
+    const sentMap = loadSentMap(state.groupId);
+    let total = 0;
+    let sent = 0;
+    for (const participant of state.participants) {
+      if (!state.tokens[participant]) continue;
+      total += 1;
+      if (sentMap[participant]) sent += 1;
+    }
+    els.invitesSentCounter.textContent = `${sent} / ${total} invites sent`;
+  }
+
+  function markInviteSent(participant) {
+    if (!state || !state.groupId) return;
+    const map = loadSentMap(state.groupId);
+    if (!map[participant]) {
+      map[participant] = true;
+      saveSentMap(state.groupId, map);
+    }
+
+    const row = Array.from(els.tokensList.children).find(
+      (el) => el.dataset.participant === participant
+    );
+    if (row) {
+      const titleLine = row.querySelector('.row-title-line');
+      if (titleLine && !titleLine.querySelector('.sent-pill')) {
+        const sentBadge = document.createElement('span');
+        sentBadge.className = 'meta-badge meta-badge-sage sent-pill';
+        sentBadge.textContent = 'Sent';
+        titleLine.appendChild(sentBadge);
+      }
+    }
+    updateSentCounter();
   }
 
   function createSvgIcon(pathD, className = 'icon icon-sm') {
@@ -350,6 +425,28 @@
     }
   }
 
+  function openQrModal(participant, revealUrl) {
+    if (!els.qrModal || !els.qrCodeContainer) return;
+    els.qrModalTitle.textContent = participant;
+    els.qrModalWarning.textContent = `Only let ${participant} scan this`;
+    els.qrCodeContainer.innerHTML = '';
+
+    if (window.SecretSantaQR && typeof window.SecretSantaQR.toSvgElement === 'function') {
+      const svg = window.SecretSantaQR.toSvgElement(revealUrl, {
+        label: `Private Secret Santa QR code for ${participant}`
+      });
+      els.qrCodeContainer.appendChild(svg);
+    }
+
+    els.qrModal.classList.remove('hidden');
+    els.qrCloseBtn.focus();
+  }
+
+  function closeQrModal() {
+    if (!els.qrModal) return;
+    els.qrModal.classList.add('hidden');
+  }
+
   function openDropoutModal(participant) {
     pendingDropoutParticipant = participant;
     els.dropoutModalTitle.textContent = `Drop ${participant}?`;
@@ -380,6 +477,8 @@
       const nextTokens = { ...(state.tokens || {}) };
       delete nextTokens[participant];
       const remaining = state.participants.filter((p) => p !== participant);
+
+      clearSentForParticipants(state.groupId, [participant, ...remaining]);
 
       saveState({
         ...state,
@@ -598,6 +697,7 @@
     // Private links list rows
     els.tokensList.innerHTML = '';
     const updatedSet = new Set(state.updatedLinksAfterRedraw || []);
+    const sentMap = loadSentMap(state.groupId);
 
     if (isDrawn && state.tokens) {
       let tokenIndex = 0;
@@ -607,9 +707,12 @@
 
         const revealUrl = buildRevealUrl(token);
         const isUpdated = updatedSet.has(participant);
+        const isSent = Boolean(sentMap[participant]);
+        const inviteText = `Secret Santa (${state.name}, budget ${formatBudget(state.budget)}): Hi ${participant}, open your private link to reveal your match and add your wishlist: ${revealUrl}`;
 
         const li = document.createElement('li');
         li.className = isUpdated ? 'app-row link-row is-updated stagger-item' : 'app-row link-row stagger-item';
+        li.dataset.participant = participant;
         li.style.setProperty('--stagger-index', String(Math.min(tokenIndex, 10)));
         tokenIndex += 1;
 
@@ -638,6 +741,13 @@
           titleLine.appendChild(badge);
         }
 
+        if (isSent) {
+          const sentBadge = document.createElement('span');
+          sentBadge.className = 'meta-badge meta-badge-sage sent-pill';
+          sentBadge.textContent = 'Sent';
+          titleLine.appendChild(sentBadge);
+        }
+
         const link = document.createElement('a');
         link.className = 'row-link-url';
         link.href = revealUrl;
@@ -660,12 +770,14 @@
         copyLinkBtn.addEventListener('click', async () => {
           try {
             const ok = await copyText(revealUrl);
+            markInviteSent(participant);
             if (ok) {
               setCopyFeedback(copyLinkBtn, copyLinkLabel, 'Copy link', copyLinkPath);
             } else {
               showStatus(`Link for ${participant}: ${revealUrl}`);
             }
           } catch {
+            markInviteSent(participant);
             showStatus(`Link for ${participant}: ${revealUrl}`);
           }
         });
@@ -680,18 +792,45 @@
         copyInviteLabel.textContent = 'Copy invite';
         copyInviteBtn.appendChild(copyInviteLabel);
         copyInviteBtn.addEventListener('click', async () => {
-          const inviteText = `Secret Santa (${state.name}, budget ${formatBudget(state.budget)}): Hi ${participant}, open your private link to reveal your match and add your wishlist: ${revealUrl}`;
           try {
             const ok = await copyText(inviteText);
+            markInviteSent(participant);
             if (ok) {
               setCopyFeedback(copyInviteBtn, copyInviteLabel, 'Copy invite', copyInvitePath);
             } else {
               showStatus(inviteText);
             }
           } catch {
+            markInviteSent(participant);
             showStatus(inviteText);
           }
         });
+
+        // WhatsApp button
+        const whatsappLink = document.createElement('a');
+        whatsappLink.className = 'btn-secondary btn-sm btn-whatsapp';
+        whatsappLink.href = `https://wa.me/?text=${encodeURIComponent(inviteText)}`;
+        whatsappLink.target = '_blank';
+        whatsappLink.rel = 'noopener noreferrer';
+        whatsappLink.appendChild(
+          createSvgIcon('M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z')
+        );
+        const waLabel = document.createElement('span');
+        waLabel.textContent = 'WhatsApp';
+        whatsappLink.appendChild(waLabel);
+        whatsappLink.addEventListener('click', () => markInviteSent(participant));
+
+        // QR button
+        const qrBtn = document.createElement('button');
+        qrBtn.type = 'button';
+        qrBtn.className = 'btn-secondary btn-sm';
+        qrBtn.appendChild(
+          createSvgIcon('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z')
+        );
+        const qrLabel = document.createElement('span');
+        qrLabel.textContent = 'QR';
+        qrBtn.appendChild(qrLabel);
+        qrBtn.addEventListener('click', () => openQrModal(participant, revealUrl));
 
         // Dropout button
         const dropoutBtn = document.createElement('button');
@@ -707,6 +846,8 @@
 
         actions.appendChild(copyLinkBtn);
         actions.appendChild(copyInviteBtn);
+        actions.appendChild(whatsappLink);
+        actions.appendChild(qrBtn);
         actions.appendChild(dropoutBtn);
 
         main.appendChild(titleLine);
@@ -718,6 +859,8 @@
         els.tokensList.appendChild(li);
       }
     }
+
+    updateSentCounter();
   }
 
   els.loadSampleBtn.addEventListener('click', loadSampleGroup);
@@ -917,15 +1060,26 @@
       closeDropoutModal();
     }
   });
+  els.qrCloseBtn.addEventListener('click', closeQrModal);
+  els.qrModal.addEventListener('click', (event) => {
+    if (event.target === els.qrModal) {
+      closeQrModal();
+    }
+  });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !els.dropoutModal.classList.contains('hidden') && !busy) {
-      closeDropoutModal();
+    if (event.key === 'Escape') {
+      if (els.qrModal && !els.qrModal.classList.contains('hidden')) {
+        closeQrModal();
+      } else if (!els.dropoutModal.classList.contains('hidden') && !busy) {
+        closeDropoutModal();
+      }
     }
   });
 
   els.resetBtn.addEventListener('click', () => {
     clearMessages();
     closeDropoutModal();
+    closeQrModal();
     saveState(null);
     render();
   });

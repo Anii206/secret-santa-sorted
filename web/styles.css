@@ -720,6 +720,7 @@ textarea {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -757,6 +758,21 @@ textarea {
 .btn-danger-soft:hover:not(:disabled) {
   border-color: var(--coral);
   background: #F6DCDA;
+}
+
+.btn-whatsapp {
+  border-color: rgba(46, 106, 79, 0.28);
+  background: var(--sage-tint);
+  color: var(--sage);
+}
+
+.btn-whatsapp:hover:not(:disabled) {
+  border-color: var(--sage);
+  background: #DCECE3;
+}
+
+.sent-pill {
+  animation: checkPop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .btn-copied {
@@ -1330,6 +1346,118 @@ textarea {
   margin-bottom: 3px;
 }
 
+/* QR Code Modal */
+.modal-qr {
+  text-align: center;
+}
+
+.qr-frame {
+  margin: 16px auto 14px;
+  padding: 14px;
+  width: 220px;
+  max-width: 100%;
+  border-radius: 16px;
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-tile);
+}
+
+.qr-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.modal-dialog p.qr-warning {
+  margin: 0 0 18px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--coral-tint);
+  color: var(--coral-dark);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+/* Quick-Pick Wishlist Chips & Budget Ideas */
+.quick-pick-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-pick-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--warm-gray);
+}
+
+.suggestion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.suggestion-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--cream-soft);
+  color: var(--charcoal);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.15s ease;
+}
+
+.suggestion-chip:hover {
+  border-color: var(--coral);
+  background: var(--white);
+  transform: translateY(-1px);
+}
+
+.suggestion-chip:active {
+  transform: scale(0.96);
+}
+
+.suggestion-chip.is-selected {
+  border-color: var(--coral);
+  background: var(--coral-tint);
+  color: var(--coral-dark);
+}
+
+.input-flash {
+  animation: inputPulse 0.45s ease-out;
+}
+
+@keyframes inputPulse {
+  0% {
+    border-color: var(--coral);
+    box-shadow: 0 0 0 4px rgba(201, 82, 78, 0.18);
+  }
+  100% {
+    border-color: var(--border);
+    box-shadow: none;
+  }
+}
+
+.budget-ideas-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.budget-ideas-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--coral-dark);
+}
+
+.budget-idea-item {
+  font-size: 0.88rem;
+  color: var(--charcoal);
+}
+
 /* Loading State */
 .loading-card {
   display: flex;
@@ -1376,6 +1504,8 @@ textarea {
   .banner-success,
   .app-row.is-updated,
   .icon-check-pop,
+  .sent-pill,
+  .input-flash,
   .btn-primary.is-shuffling .shuffle-icon,
   .spinner {
     animation: none !important;
@@ -1385,6 +1515,7 @@ textarea {
   .quick-action-btn .action-circle,
   .btn-primary,
   .btn-secondary,
+  .suggestion-chip,
   .snow-toggle-btn,
   .header-home-link,
   .splash-wrap {
@@ -1395,6 +1526,8 @@ textarea {
   .quick-action-btn:active:not(:disabled),
   .btn-primary:hover:not(:disabled),
   .btn-primary:active:not(:disabled),
+  .suggestion-chip:hover,
+  .suggestion-chip:active,
   .header-home-link:hover,
   .header-home-link:active {
     transform: none !important;

@@ -228,7 +228,7 @@
       <div id="drawn-panel" class="hidden">
         <div class="section-header">
           <h2 class="section-title">PRIVATE LINKS</h2>
-          <span class="section-helper-static">Send 1-to-1 only</span>
+          <span id="invites-sent-counter" class="section-helper-static">0 / 0 invites sent</span>
         </div>
 
         <ul id="tokens-list" class="app-list app-list-flush" aria-label="Private reveal links"></ul>
@@ -249,7 +249,19 @@
     </div>
   </div>
 
+  <!-- Clean white rounded QR reveal modal -->
+  <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-dialog modal-qr">
+      <span class="modal-tag">Scan to Reveal</span>
+      <h3 id="qr-modal-title">Private QR</h3>
+      <div id="qr-code-container" class="qr-frame"></div>
+      <p id="qr-modal-warning" class="qr-warning"></p>
+      <button id="qr-close-btn" type="button" class="btn-primary">Done</button>
+    </div>
+  </div>
+
   <script src="./config.js"></script>
+  <script src="./qr.js"></script>
   <script src="./organizer.js"></script>
 </body>
 </html>
