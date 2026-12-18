@@ -2,11 +2,16 @@
 
 (function () {
   const NOTES_PREFIX = 'Notes / Allergies / Dislikes: ';
+  const SNOW_STORAGE_KEY = 'secretSantaSnowEnabled';
   const apiBaseUrl = String(window.SECRET_SANTA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
   const params = new URLSearchParams(window.location.search);
   const token = (params.get('token') || '').trim();
 
   const els = {
+    heroBanner: document.getElementById('hero-banner'),
+    snowfallLayer: document.getElementById('snowfall-layer'),
+    snowToggleBtn: document.getElementById('snow-toggle-btn'),
+    confettiLayer: document.getElementById('confetti-layer'),
     participantBannerGreeting: document.getElementById('participant-banner-greeting'),
     errorBanner: document.getElementById('error-banner'),
     statusBanner: document.getElementById('status-banner'),
@@ -30,11 +35,86 @@
   };
 
   let assignmentData = null;
+  let revealing = false;
+  let saveFeedbackTimer = null;
+
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function createSvgIcon(pathD, className = 'icon icon-sm') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', className);
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathD);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function initHeaderSnowfall() {
+    if (!els.heroBanner || !els.snowfallLayer || !els.snowToggleBtn) return;
+
+    const flakes = [
+      { left: '8%', size: 4, alpha: 0.42, dur: 9.0, delay: -2.0, drift: 12 },
+      { left: '17%', size: 3, alpha: 0.34, dur: 11.2, delay: -6.2, drift: -10 },
+      { left: '26%', size: 5, alpha: 0.46, dur: 8.5, delay: -1.4, drift: 14 },
+      { left: '36%', size: 3.5, alpha: 0.32, dur: 12.0, delay: -7.8, drift: -12 },
+      { left: '46%', size: 4, alpha: 0.44, dur: 9.6, delay: -4.2, drift: 10 },
+      { left: '56%', size: 3, alpha: 0.3, dur: 10.8, delay: -7.0, drift: -8 },
+      { left: '66%', size: 4.5, alpha: 0.44, dur: 8.8, delay: -3.1, drift: 14 },
+      { left: '76%', size: 3.5, alpha: 0.36, dur: 11.6, delay: -9.1, drift: -13 },
+      { left: '85%', size: 4, alpha: 0.42, dur: 9.4, delay: -0.9, drift: 10 },
+      { left: '93%', size: 4.5, alpha: 0.46, dur: 8.7, delay: -5.3, drift: -11 }
+    ];
+
+    const frag = document.createDocumentFragment();
+    for (const f of flakes) {
+      const span = document.createElement('span');
+      span.className = 'snowflake';
+      span.style.left = f.left;
+      span.style.width = `${f.size}px`;
+      span.style.height = `${f.size}px`;
+      span.style.setProperty('--alpha', String(f.alpha));
+      span.style.setProperty('--dur', `${f.dur}s`);
+      span.style.setProperty('--delay', `${f.delay}s`);
+      span.style.setProperty('--drift', `${f.drift}px`);
+      frag.appendChild(span);
+    }
+    els.snowfallLayer.appendChild(frag);
+
+    let snowOn = true;
+    try {
+      snowOn = window.localStorage.getItem(SNOW_STORAGE_KEY) !== 'false';
+    } catch {
+      snowOn = true;
+    }
+
+    const applySnowState = (enabled) => {
+      els.heroBanner.dataset.snow = enabled ? 'on' : 'off';
+      els.snowToggleBtn.setAttribute('aria-pressed', String(enabled));
+      els.snowToggleBtn.title = enabled ? 'Turn snowfall off' : 'Turn snowfall on';
+    };
+
+    applySnowState(snowOn);
+    els.snowToggleBtn.addEventListener('click', () => {
+      snowOn = !snowOn;
+      applySnowState(snowOn);
+      try {
+        window.localStorage.setItem(SNOW_STORAGE_KEY, String(snowOn));
+      } catch {
+        // Ignore storage restrictions.
+      }
+    });
+  }
 
   function showError(message) {
     els.statusBanner.classList.add('hidden');
     els.errorBanner.textContent = message;
-    els.errorBanner.classList.remove('hidden');
+    els.errorBanner.classList.remove('hidden', 'is-shaking');
+    void els.errorBanner.offsetWidth;
+    els.errorBanner.classList.add('is-shaking');
   }
 
   function showStatus(message) {
@@ -88,7 +168,8 @@
       ul.className = 'recipient-wish-list';
       items.forEach((item, index) => {
         const li = document.createElement('li');
-        li.className = 'recipient-wish-item';
+        li.className = 'recipient-wish-item stagger-item';
+        li.style.setProperty('--stagger-index', String(Math.min(index, 10)));
 
         const badge = document.createElement('span');
         badge.className = 'wish-index-tile';
@@ -144,10 +225,65 @@
     return data;
   }
 
+  function launchConfettiBurst() {
+    if (!els.confettiLayer || prefersReducedMotion()) return;
+
+    const palette = ['#C9524E', '#2B2B2B', '#D9A441'];
+    els.confettiLayer.innerHTML = '';
+    els.confettiLayer.classList.remove('hidden');
+
+    const frag = document.createDocumentFragment();
+    const count = 28;
+    for (let i = 0; i < count; i += 1) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const distance = 75 + Math.random() * 145;
+      const tx = Math.cos(angle) * distance;
+      const ty = Math.sin(angle) * distance * 0.72 + 40;
+      const rot = (Math.random() > 0.5 ? 1 : -1) * (180 + Math.round(Math.random() * 240));
+      const isDot = i % 4 === 0;
+
+      piece.style.setProperty('--c', palette[i % palette.length]);
+      piece.style.setProperty('--tx', `${tx.toFixed(1)}px`);
+      piece.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+      piece.style.setProperty('--rot', `${rot}deg`);
+      piece.style.setProperty('--delay', `${(i % 6) * 24}ms`);
+      piece.style.setProperty('--w', isDot ? '8px' : '7px');
+      piece.style.setProperty('--h', isDot ? '8px' : '12px');
+      piece.style.setProperty('--r', isDot ? '50%' : '2px');
+      frag.appendChild(piece);
+    }
+
+    els.confettiLayer.appendChild(frag);
+    setTimeout(() => {
+      els.confettiLayer.classList.add('hidden');
+      els.confettiLayer.innerHTML = '';
+    }, 1550);
+  }
+
   function revealMatch() {
-    if (!assignmentData) return;
-    els.preRevealView.classList.add('hidden');
-    els.revealedView.classList.remove('hidden');
+    if (!assignmentData || revealing) return;
+    revealing = true;
+
+    if (prefersReducedMotion()) {
+      els.preRevealView.classList.add('hidden');
+      els.revealedView.classList.remove('hidden');
+      revealing = false;
+      return;
+    }
+
+    els.revealMatchBtn.disabled = true;
+    els.revealMatchBtn.textContent = 'Unwrapping...';
+    els.preRevealView.classList.add('is-revealing');
+
+    setTimeout(() => {
+      els.preRevealView.classList.add('hidden');
+      els.preRevealView.classList.remove('is-revealing');
+      els.revealedView.classList.remove('hidden');
+      launchConfettiBurst();
+      revealing = false;
+    }, 240);
   }
 
   async function loadAssignment() {
@@ -205,9 +341,15 @@
       entries.push(`${NOTES_PREFIX}${notesValue}`);
     }
 
+    if (saveFeedbackTimer) {
+      clearTimeout(saveFeedbackTimer);
+      saveFeedbackTimer = null;
+    }
+    els.saveWishlistBtn.classList.remove('is-saved');
     els.saveWishlistBtn.disabled = true;
     els.saveWishlistBtn.textContent = 'Saving...';
 
+    let savedOk = false;
     try {
       await apiRequest(`/groups/${encodeURIComponent(assignmentData.groupId)}/wishlist`, {
         method: 'POST',
@@ -216,14 +358,29 @@
           wishlist: entries
         }
       });
+      savedOk = true;
       showStatus('Wishlist saved! Your Secret Santa can now see your gift ideas.');
     } catch (err) {
       showError(err.message || 'Failed to save wishlist.');
     } finally {
       els.saveWishlistBtn.disabled = false;
-      els.saveWishlistBtn.textContent = 'Save Wishlist';
+      if (savedOk) {
+        els.saveWishlistBtn.classList.add('is-saved');
+        els.saveWishlistBtn.innerHTML = '';
+        els.saveWishlistBtn.appendChild(createSvgIcon('M5 13l4 4L19 7', 'icon icon-sm icon-check-pop'));
+        const savedLabel = document.createElement('span');
+        savedLabel.textContent = 'Saved';
+        els.saveWishlistBtn.appendChild(savedLabel);
+        saveFeedbackTimer = setTimeout(() => {
+          els.saveWishlistBtn.classList.remove('is-saved');
+          els.saveWishlistBtn.textContent = 'Save Wishlist';
+        }, 2200);
+      } else {
+        els.saveWishlistBtn.textContent = 'Save Wishlist';
+      }
     }
   });
 
+  initHeaderSnowfall();
   loadAssignment();
 })();

@@ -2,6 +2,7 @@
 
 (function () {
   const STORAGE_KEY = 'secretSantaOrganizerState';
+  const SNOW_STORAGE_KEY = 'secretSantaSnowEnabled';
   const apiBaseUrl = String(window.SECRET_SANTA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
 
   const SAMPLE_GROUP = {
@@ -15,6 +16,9 @@
   };
 
   const els = {
+    heroBanner: document.getElementById('hero-banner'),
+    snowfallLayer: document.getElementById('snowfall-layer'),
+    snowToggleBtn: document.getElementById('snow-toggle-btn'),
     quickCardMeta: document.getElementById('quick-card-meta'),
     loadSampleBtn: document.getElementById('load-sample-btn'),
     quickAddRuleBtn: document.getElementById('quick-add-rule-btn'),
@@ -61,6 +65,68 @@
   let state = loadState();
   let busy = false;
   let pendingDropoutParticipant = null;
+
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function initHeaderSnowfall() {
+    if (!els.heroBanner || !els.snowfallLayer || !els.snowToggleBtn) return;
+
+    const flakes = [
+      { left: '6%', size: 4, alpha: 0.42, dur: 9.2, delay: -2.1, drift: 12 },
+      { left: '14%', size: 3, alpha: 0.34, dur: 11.4, delay: -6.4, drift: -10 },
+      { left: '22%', size: 5, alpha: 0.48, dur: 8.6, delay: -1.3, drift: 14 },
+      { left: '31%', size: 3.5, alpha: 0.32, dur: 12.2, delay: -8.0, drift: -12 },
+      { left: '39%', size: 4, alpha: 0.45, dur: 9.8, delay: -4.5, drift: 10 },
+      { left: '47%', size: 3, alpha: 0.3, dur: 10.6, delay: -7.2, drift: -8 },
+      { left: '56%', size: 4.5, alpha: 0.44, dur: 8.9, delay: -3.0, drift: 15 },
+      { left: '64%', size: 3, alpha: 0.36, dur: 11.8, delay: -9.4, drift: -14 },
+      { left: '72%', size: 4, alpha: 0.4, dur: 9.5, delay: -0.8, drift: 9 },
+      { left: '80%', size: 5, alpha: 0.5, dur: 8.4, delay: -5.1, drift: -11 },
+      { left: '88%', size: 3.5, alpha: 0.35, dur: 12.6, delay: -3.9, drift: 12 },
+      { left: '94%', size: 4, alpha: 0.4, dur: 10.2, delay: -6.8, drift: -9 }
+    ];
+
+    const frag = document.createDocumentFragment();
+    for (const f of flakes) {
+      const span = document.createElement('span');
+      span.className = 'snowflake';
+      span.style.left = f.left;
+      span.style.width = `${f.size}px`;
+      span.style.height = `${f.size}px`;
+      span.style.setProperty('--alpha', String(f.alpha));
+      span.style.setProperty('--dur', `${f.dur}s`);
+      span.style.setProperty('--delay', `${f.delay}s`);
+      span.style.setProperty('--drift', `${f.drift}px`);
+      frag.appendChild(span);
+    }
+    els.snowfallLayer.appendChild(frag);
+
+    let snowOn = true;
+    try {
+      snowOn = window.localStorage.getItem(SNOW_STORAGE_KEY) !== 'false';
+    } catch {
+      snowOn = true;
+    }
+
+    const applySnowState = (enabled) => {
+      els.heroBanner.dataset.snow = enabled ? 'on' : 'off';
+      els.snowToggleBtn.setAttribute('aria-pressed', String(enabled));
+      els.snowToggleBtn.title = enabled ? 'Turn snowfall off' : 'Turn snowfall on';
+    };
+
+    applySnowState(snowOn);
+    els.snowToggleBtn.addEventListener('click', () => {
+      snowOn = !snowOn;
+      applySnowState(snowOn);
+      try {
+        window.localStorage.setItem(SNOW_STORAGE_KEY, String(snowOn));
+      } catch {
+        // Ignore storage restrictions.
+      }
+    });
+  }
 
   function createSvgIcon(pathD, className = 'icon icon-sm') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -114,7 +180,9 @@
   function showError(message, targetEl = els.errorBanner) {
     els.statusBanner.classList.add('hidden');
     targetEl.textContent = message;
-    targetEl.classList.remove('hidden');
+    targetEl.classList.remove('hidden', 'is-shaking');
+    void targetEl.offsetWidth;
+    targetEl.classList.add('is-shaking');
   }
 
   function showStatus(message) {
@@ -192,12 +260,29 @@
     return new URL(`reveal.html?token=${encodeURIComponent(token)}`, window.location.href).href;
   }
 
-  function setCopyFeedback(buttonEl, labelSpan, originalText) {
+  function setCopyFeedback(buttonEl, labelSpan, originalText, originalPathD) {
+    const svg = buttonEl.querySelector('svg');
+    const path = svg ? svg.querySelector('path') : null;
+    if (buttonEl._copyTimer) {
+      clearTimeout(buttonEl._copyTimer);
+    }
+
     buttonEl.classList.add('btn-copied');
     labelSpan.textContent = 'Copied';
-    setTimeout(() => {
+    if (svg && path) {
+      path.setAttribute('d', 'M5 13l4 4L19 7');
+      svg.classList.remove('icon-check-pop');
+      void svg.offsetWidth;
+      svg.classList.add('icon-check-pop');
+    }
+
+    buttonEl._copyTimer = setTimeout(() => {
       buttonEl.classList.remove('btn-copied');
       labelSpan.textContent = originalText;
+      if (svg && path && originalPathD) {
+        path.setAttribute('d', originalPathD);
+        svg.classList.remove('icon-check-pop');
+      }
     }, 2000);
   }
 
@@ -365,12 +450,26 @@
     if (!state || busy) return;
     clearMessages();
 
-    setBusy(true, els.runDrawBtn, 'Drawing...', 'Run Draw');
+    setBusy(true);
+    els.runDrawBtn.classList.add('is-shuffling');
+    els.runDrawBtn.innerHTML = '';
+    els.runDrawBtn.appendChild(createSvgIcon('M21 12a9 9 0 1 1-6.22-8.56', 'icon icon-sm shuffle-icon'));
+    const shuffleText = document.createElement('span');
+    shuffleText.textContent = 'Shuffling matches...';
+    els.runDrawBtn.appendChild(shuffleText);
+
+    const minDelay = prefersReducedMotion()
+      ? Promise.resolve()
+      : new Promise((resolve) => setTimeout(resolve, 420));
+
     try {
-      const result = await apiRequest(`/groups/${encodeURIComponent(state.groupId)}/draw`, {
-        method: 'POST',
-        headers: { 'x-organizer-token': state.organizerToken }
-      });
+      const [result] = await Promise.all([
+        apiRequest(`/groups/${encodeURIComponent(state.groupId)}/draw`, {
+          method: 'POST',
+          headers: { 'x-organizer-token': state.organizerToken }
+        }),
+        minDelay
+      ]);
 
       saveState({
         ...state,
@@ -378,13 +477,16 @@
         tokens: result.tokens,
         updatedLinksAfterRedraw: []
       });
+      els.drawnPanel.classList.add('panel-reveal');
       showStatus('Draw complete! Share each private link only with that person.');
       render();
     } catch (err) {
       showError(err.message, els.drawInlineError);
-      els.drawInlineError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      els.drawInlineError.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     } finally {
-      setBusy(false, els.runDrawBtn, 'Drawing...', 'Run Draw');
+      els.runDrawBtn.classList.remove('is-shuffling');
+      els.runDrawBtn.textContent = 'Run Draw';
+      setBusy(false);
       render();
     }
   }
@@ -430,9 +532,10 @@
       emptyLi.textContent = 'Add at least 2 participants above to run a draw.';
       els.participantsList.appendChild(emptyLi);
     } else {
-      for (const person of state.participants) {
+      state.participants.forEach((person, index) => {
         const li = document.createElement('li');
-        li.className = 'app-row';
+        li.className = 'app-row stagger-item';
+        li.style.setProperty('--stagger-index', String(Math.min(index, 10)));
 
         const avatar = document.createElement('div');
         avatar.className = 'avatar-tile';
@@ -457,7 +560,7 @@
         li.appendChild(avatar);
         li.appendChild(main);
         els.participantsList.appendChild(li);
-      }
+      });
     }
 
     // Off-limits selects & removable chips
@@ -467,7 +570,8 @@
     els.offLimitsList.innerHTML = '';
     state.offLimits.forEach((pair, index) => {
       const li = document.createElement('li');
-      li.className = 'exclusion-chip';
+      li.className = 'exclusion-chip stagger-item';
+      li.style.setProperty('--stagger-index', String(Math.min(index, 10)));
 
       const text = document.createElement('span');
       text.textContent = Array.isArray(pair)
@@ -496,6 +600,7 @@
     const updatedSet = new Set(state.updatedLinksAfterRedraw || []);
 
     if (isDrawn && state.tokens) {
+      let tokenIndex = 0;
       for (const participant of state.participants) {
         const token = state.tokens[participant];
         if (!token) continue;
@@ -504,7 +609,9 @@
         const isUpdated = updatedSet.has(participant);
 
         const li = document.createElement('li');
-        li.className = isUpdated ? 'app-row link-row is-updated' : 'app-row link-row';
+        li.className = isUpdated ? 'app-row link-row is-updated stagger-item' : 'app-row link-row stagger-item';
+        li.style.setProperty('--stagger-index', String(Math.min(tokenIndex, 10)));
+        tokenIndex += 1;
 
         const top = document.createElement('div');
         top.className = 'app-row-top';
@@ -542,10 +649,11 @@
         actions.className = 'row-actions';
 
         // Copy link button
+        const copyLinkPath = 'M9 9h11v11H9zM5 15H4V4h11v1';
         const copyLinkBtn = document.createElement('button');
         copyLinkBtn.type = 'button';
         copyLinkBtn.className = 'btn-secondary btn-sm';
-        copyLinkBtn.appendChild(createSvgIcon('M9 9h11v11H9zM5 15H4V4h11v1'));
+        copyLinkBtn.appendChild(createSvgIcon(copyLinkPath));
         const copyLinkLabel = document.createElement('span');
         copyLinkLabel.textContent = 'Copy link';
         copyLinkBtn.appendChild(copyLinkLabel);
@@ -553,7 +661,7 @@
           try {
             const ok = await copyText(revealUrl);
             if (ok) {
-              setCopyFeedback(copyLinkBtn, copyLinkLabel, 'Copy link');
+              setCopyFeedback(copyLinkBtn, copyLinkLabel, 'Copy link', copyLinkPath);
             } else {
               showStatus(`Link for ${participant}: ${revealUrl}`);
             }
@@ -563,10 +671,11 @@
         });
 
         // Copy invite button
+        const copyInvitePath = 'M4 4h16v16H4zM4 6l8 6 8-6';
         const copyInviteBtn = document.createElement('button');
         copyInviteBtn.type = 'button';
         copyInviteBtn.className = 'btn-secondary btn-sm';
-        copyInviteBtn.appendChild(createSvgIcon('M4 4h16v16H4zM4 6l8 6 8-6'));
+        copyInviteBtn.appendChild(createSvgIcon(copyInvitePath));
         const copyInviteLabel = document.createElement('span');
         copyInviteLabel.textContent = 'Copy invite';
         copyInviteBtn.appendChild(copyInviteLabel);
@@ -575,7 +684,7 @@
           try {
             const ok = await copyText(inviteText);
             if (ok) {
-              setCopyFeedback(copyInviteBtn, copyInviteLabel, 'Copy invite');
+              setCopyFeedback(copyInviteBtn, copyInviteLabel, 'Copy invite', copyInvitePath);
             } else {
               showStatus(inviteText);
             }
@@ -821,5 +930,6 @@
     render();
   });
 
+  initHeaderSnowfall();
   render();
 })();
